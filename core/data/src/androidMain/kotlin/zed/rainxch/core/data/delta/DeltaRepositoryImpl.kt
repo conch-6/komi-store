@@ -298,7 +298,7 @@ class DeltaRepositoryImpl(
 
                 val info = unzipPatch(zipFile, patchFile)
                 check(info.newUrl == newUrl && info.id == packageName) { "patch targets another asset" }
-                check(sha256Of(patchFile) == info.patchSha256.lowercase()) { "patch checksum mismatch" }
+                check(sha256Of(patchFile.path) == info.patchSha256.lowercase()) { "patch checksum mismatch" }
 
                 val installedApk =
                     packageMonitor.getInstalledPackageInfo(packageName)?.apkPath

@@ -12,8 +12,8 @@ object HPatch {
         oldFileName: String,
         diffFileName: String,
         outNewFileName: String,
-        cacheMemory: Long,
-        threadNum: Int,
-        isChecksumNewData: Boolean,
+        cacheMemory: Long = 4L * 1024L * 1024L,
+        threadNum: Int = 1,
+        isChecksumNewData: Boolean = true,
     ): Int
 }
