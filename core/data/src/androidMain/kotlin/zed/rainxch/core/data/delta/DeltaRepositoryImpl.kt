@@ -365,7 +365,7 @@ class DeltaRepositoryImpl(
                 .build()
         call(request, ProxyScope.DOWNLOAD).use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val body = response.body ?: throw IOException("empty artifact body")
+            val body = response.body
             val declared = body.contentLength()
             val total =
                 when {
@@ -420,7 +420,7 @@ class DeltaRepositoryImpl(
                 .build()
         return call(request, ProxyScope.DISCOVERY).use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body?.string() ?: throw IOException("empty response body")
+            response.body.string()
         }
     }
 
