@@ -45,10 +45,6 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     versionName = libs.findVersion("projectVersionName").get().toString()
                     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 }
-                // Release ships arm64-v8a only.
-                ndk {
-                    abiFilters.add("arm64-v8a")
-                }
                 packaging {
                     resources {
                         excludes += "/META-INF/{AL2.0,LGPL2.1}"
