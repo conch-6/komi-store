@@ -52,6 +52,8 @@ import zed.rainxch.core.domain.model.installation.InstallerType
 import zed.rainxch.core.domain.model.reviews.RepoRating
 import zed.rainxch.core.domain.model.reviews.ReviewTarget
 import zed.rainxch.core.domain.network.Downloader
+import zed.rainxch.core.domain.repository.DeltaAppRequest
+import zed.rainxch.core.domain.repository.DeltaRepository
 import zed.rainxch.core.domain.repository.ExternalImportRepository
 import zed.rainxch.core.domain.repository.InstalledAppsRepository
 import zed.rainxch.core.domain.repository.ReviewsRepository
@@ -88,6 +90,7 @@ class AppsViewModel(
     private val downloadOrchestrator: DownloadOrchestrator,
     private val externalImportRepository: ExternalImportRepository,
     private val systemInstallSerializer: SystemInstallSerializer,
+    private val deltaRepository: DeltaRepository,
     private val reviewsRepository: ReviewsRepository,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -124,6 +127,7 @@ class AppsViewModel(
                 if (!hasLoadedInitialData) {
                     loadApps()
                     observePendingExternalImports()
+                    refreshDeltaStatus()
                     hasLoadedInitialData = true
                 }
             }.map { it.withDerived() }
@@ -135,6 +139,103 @@ class AppsViewModel(
 
     init {
         observeOrchestratorDownloads()
+        observeDeltaState()
+    }
+
+    // The delta workflow status lives in the repository; the banner reads it off this state.
+    private fun observeDeltaState() {
+        appScope.launch {
+            deltaRepository.observeState().collect { delta ->
+                _state.update { it.copy(delta = delta) }
+            }
+        }
+    }
+
+    private fun refreshDeltaStatus() {
+        viewModelScope.launch {
+            try {
+                deltaRepository.refreshStatus()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warn("Could not refresh the delta status: ${e.message}")
+            }
+        }
+    }
+
+    // Hands every updatable app whose old build can be located to the delta workflow in one go.
+    private fun startDeltaUpdate() {
+        viewModelScope.launch {
+            try {
+                val requests = mutableListOf<DeltaAppRequest>()
+                var skipped = 0
+                for (item in _state.value.apps) {
+                    val app = item.installedApp
+                    if (!app.isUpdateAvailable || app.isPendingInstall) continue
+
+                    val newUrl = app.latestAssetUrl?.takeIf { it.isNotBlank() }
+                    // Recorded for apps this store installed; null for apps imported from the device.
+                    val oldUrl = app.installedAssetUrl?.takeIf { it.isNotBlank() }
+                    // For imported apps the workflow finds the old asset by release tag instead.
+                    val oldTag = app.installedVersion.takeIf { it.isNotBlank() }
+                    val oldRepo =
+                        "${app.repoOwner}/${app.repoName}".takeIf {
+                            app.repoOwner.isNotBlank() && app.repoName.isNotBlank()
+                        }
+                    val oldAssetName = app.latestAssetName?.takeIf { it.isNotBlank() }
+                    val traceable = oldUrl != null || (oldTag != null && oldRepo != null && oldAssetName != null)
+                    val sha256 =
+                        if (traceable && newUrl != null) {
+                            deltaRepository.installedApkSha256(app.packageName)
+                        } else {
+                            null
+                        }
+
+                    if (!traceable || newUrl == null || sha256 == null) {
+                        skipped++
+                        continue
+                    }
+
+                    requests +=
+                        DeltaAppRequest(
+                            packageName = app.packageName,
+                            oldUrl = oldUrl.orEmpty(),
+                            newUrl = newUrl,
+                            oldSha256 = sha256,
+                            oldTag = oldTag.orEmpty(),
+                            oldRepo = oldRepo.orEmpty(),
+                            oldAssetName = oldAssetName.orEmpty(),
+                        )
+                }
+
+                if (requests.isEmpty()) {
+                    _events.send(AppsEvent.ShowError(getString(Res.string.delta_no_candidates)))
+                    return@launch
+                }
+
+                val reason = deltaRepository.start(requests)
+                if (reason == null) {
+                    val message =
+                        if (skipped > 0) {
+                            getString(Res.string.delta_started_partial, requests.size, skipped)
+                        } else {
+                            getString(Res.string.delta_started, requests.size)
+                        }
+                    _events.send(AppsEvent.ShowSuccess(message))
+                } else if (reason == "no token") {
+                    _events.send(AppsEvent.ShowError(getString(Res.string.delta_no_token_reason)))
+                } else {
+                    _events.send(AppsEvent.ShowError(getString(Res.string.delta_submit_failed, reason)))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error("Delta: start failed: ${e.message}")
+                _events.send(
+                    AppsEvent.ShowError(getString(Res.string.delta_submit_failed, e.message ?: "")),
+                )
+            }
+        }
     }
 
     private fun AppsState.withDerived(): AppsState {
@@ -463,6 +564,14 @@ class AppsViewModel(
                 updateAllApps()
             }
 
+            AppsAction.OnStartDelta -> {
+                startDeltaUpdate()
+            }
+
+            AppsAction.OnRefreshDelta -> {
+                refreshDeltaStatus()
+            }
+
             AppsAction.OnCancelUpdateAll -> {
                 cancelAllUpdates()
             }
@@ -477,6 +586,7 @@ class AppsViewModel(
 
             AppsAction.OnLifecycleResume -> {
                 autoCheckForUpdatesIfNeeded()
+                refreshDeltaStatus()
             }
 
             AppsAction.OnToggleUpToDateSection -> {

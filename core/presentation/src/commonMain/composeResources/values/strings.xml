@@ -23,6 +23,18 @@
 
     <!-- Apps feature - Actions -->
     <string name="update_all">Update All</string>
+    <string name="delta_banner_idle">有新版本时可以先算增量补丁，更新时只下载变化的部分</string>
+    <string name="delta_banner_running">正在计算增量补丁，稍等一会儿再刷新看看</string>
+    <string name="delta_banner_ready">增量补丁已就绪（%1$d 个），点应用的「更新」只下载变化的部分</string>
+    <string name="delta_banner_failed">增量补丁计算失败，应用仍可整包更新</string>
+    <string name="delta_banner_no_token">这个安装包没有内置增量 token，无法使用增量更新</string>
+    <string name="delta_button_start">算增量</string>
+    <string name="delta_button_refresh">刷新</string>
+    <string name="delta_started">已交给增量计算，共 %1$d 个应用</string>
+    <string name="delta_started_partial">已交给增量计算（%1$d 个），另有 %2$d 个查不到旧包来源，更新时走整包</string>
+    <string name="delta_no_candidates">现在没有能算增量的应用</string>
+    <string name="delta_submit_failed">提交增量计算失败：%1$s</string>
+    <string name="delta_no_token_reason">这个安装包没有内置增量 token</string>
     <string name="update">Update</string>
     <string name="open">Open</string>
     <string name="cancel">Cancel</string>

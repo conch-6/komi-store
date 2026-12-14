@@ -67,7 +67,7 @@ konsist = "0.18.1"
 compose-rules = "0.6.0"
 flatpak-gradle-generator = "1.8.0"
 
-projectApplicationId = "zed.rainxch.githubstore"
+projectApplicationId = "com.komi.teny"
 projectVersionName = "1.9.4"
 projectVersionCode = "23"
 projectMinSdkVersion = "26"

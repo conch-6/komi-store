@@ -45,13 +45,30 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     versionName = libs.findVersion("projectVersionName").get().toString()
                     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 }
+                // Release ships arm64-v8a only.
+                ndk {
+                    abiFilters.add("arm64-v8a")
+                }
                 packaging {
                     resources {
                         excludes += "/META-INF/{AL2.0,LGPL2.1}"
                     }
                 }
+                // The CI workflow hands the keystore in through the environment; local builds stay unsigned.
+                val keystorePath = System.getenv("KOMI_KEYSTORE_PATH")
+                if (keystorePath != null) {
+                    signingConfigs {
+                        create("release") {
+                            storeFile = rootProject.file(keystorePath)
+                            storePassword = System.getenv("KOMI_KEYSTORE_PASSWORD")
+                            keyAlias = System.getenv("KOMI_KEY_ALIAS")
+                            keyPassword = System.getenv("KOMI_KEY_PASSWORD")
+                        }
+                    }
+                }
                 buildTypes {
                     getByName("release") {
+                        signingConfig = signingConfigs.findByName("release")
                         isMinifyEnabled = true
                         isShrinkResources = true
 

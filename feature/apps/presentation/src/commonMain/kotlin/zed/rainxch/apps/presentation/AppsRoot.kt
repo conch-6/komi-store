@@ -41,6 +41,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import zed.rainxch.apps.presentation.components.AdvancedAppSettingsBottomSheet
 import zed.rainxch.apps.presentation.components.AppsSectionHeader
 import zed.rainxch.apps.presentation.components.AppsTopbar
+import zed.rainxch.apps.presentation.components.DeltaBanner
 import zed.rainxch.apps.presentation.components.ImportSummarySheet
 import zed.rainxch.apps.presentation.components.LinkAppBottomSheet
 import zed.rainxch.apps.presentation.components.PendingDiscardSheet
@@ -508,6 +509,16 @@ fun AppsScreen(
                                                 onUpdateAll = { onAction(AppsAction.OnUpdateAll) },
                                                 onCancelUpdateAll = { onAction(AppsAction.OnCancelUpdateAll) },
                                                 onToggleExpanded = { onAction(AppsAction.OnToggleUpdatesSection) },
+                                            )
+                                        }
+                                    }
+
+                                    if (state.updateApps.isNotEmpty()) {
+                                        item(key = "delta-banner", span = StaggeredGridItemSpan.FullLine) {
+                                            DeltaBanner(
+                                                state = state.delta,
+                                                onStart = { onAction(AppsAction.OnStartDelta) },
+                                                onRefresh = { onAction(AppsAction.OnRefreshDelta) },
                                             )
                                         }
                                     }

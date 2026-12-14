@@ -217,3 +217,7 @@
 -dontwarn javax.annotation.**
 -dontwarn org.slf4j.**
 -dontwarn org.codehaus.mojo.animal_sniffer.**
+
+# ── Delta patching ──────────────────────────────────────────────────────────
+# JNI finds this class by its exact name and signature.
+-keep class com.github.sisong.HPatch { *; }

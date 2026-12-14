@@ -8,18 +8,7 @@ import zed.rainxch.githubstore.core.presentation.res.*
 object BottomNavigationUtils {
     fun items(): List<BottomNavigationItem> =
         listOf(
-            BottomNavigationItem(
-                titleRes = Res.string.bottom_nav_explore_title,
-                iconOutlined = Icons.Outlined.Explore,
-                iconFilled = Icons.Filled.Explore,
-                screen = GithubStoreGraph.ExploreScreen,
-            ),
-            BottomNavigationItem(
-                titleRes = Res.string.bottom_nav_top_charts_title,
-                iconOutlined = Icons.Outlined.Leaderboard,
-                iconFilled = Icons.Filled.Leaderboard,
-                screen = GithubStoreGraph.ChartsScreen,
-            ),
+            // Explore and Top Charts are gone: this build keeps the library and the profile only.
             BottomNavigationItem(
                 titleRes = Res.string.bottom_nav_search_title,
                 iconOutlined = Icons.Outlined.Search,

@@ -15,6 +15,7 @@ import zed.rainxch.core.data.data_source.TokenStore
 import zed.rainxch.core.data.data_source.impl.DefaultTokenStore
 import zed.rainxch.core.data.download.AssetSourceRefetcher
 import zed.rainxch.core.data.download.DefaultAssetSourceRefetcher
+import zed.rainxch.core.data.download.DeltaAwareDownloader
 import zed.rainxch.core.data.download.MultiSourceDownloaderImpl
 import zed.rainxch.core.data.local.db.AppDatabase
 import zed.rainxch.core.data.local.db.dao.CacheDao
@@ -303,8 +304,12 @@ val coreModule =
         }
 
         single<MultiSourceDownloader> {
-            MultiSourceDownloaderImpl(
-                downloader = get(),
+            DeltaAwareDownloader(
+                inner =
+                    MultiSourceDownloaderImpl(
+                        downloader = get(),
+                    ),
+                deltaRepository = get(),
             )
         }
 

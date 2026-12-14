@@ -34,6 +34,15 @@ class BuildKonfigConventionPlugin : Plugin<Project> {
                     val versionCode = libs.findVersion("projectVersionCode").get().toString()
 
                     buildConfigField(FieldSpec.Type.STRING, "GITHUB_CLIENT_ID", githubClientId)
+
+                    // Token for the delta Actions workflow; set by the release workflow, empty otherwise.
+                    val deltaToken =
+                        (
+                            System.getenv("DELTA_GITHUB_TOKEN")
+                                ?: localProps.getProperty("DELTA_GITHUB_TOKEN")
+                                ?: ""
+                        ).trim()
+                    buildConfigField(FieldSpec.Type.STRING, "DELTA_GITHUB_TOKEN", deltaToken)
                     buildConfigField(FieldSpec.Type.STRING, "VERSION_NAME", versionName)
                     buildConfigField(FieldSpec.Type.INT, "VERSION_CODE", versionCode)
                 }
