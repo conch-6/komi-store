@@ -1,6 +1,7 @@
 package zed.rainxch.core.domain.repository
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import zed.rainxch.core.domain.model.announcement.AnnouncementCategory
 import zed.rainxch.core.domain.model.appearance.AccentId
 import zed.rainxch.core.domain.model.appearance.AppPersonality
@@ -64,6 +65,11 @@ interface TweaksRepository {
     fun getUpdateCheckEnabled(): Flow<Boolean>
 
     suspend fun setUpdateCheckEnabled(enabled: Boolean)
+
+    // Whether opening the app also looks for new releases, on top of the background schedule.
+    fun getCheckOnLaunchEnabled(): Flow<Boolean> = flowOf(true)
+
+    suspend fun setCheckOnLaunchEnabled(enabled: Boolean) = Unit
 
     fun getUpdateCheckInterval(): Flow<Long>
 

@@ -18,7 +18,7 @@
     <string name="delta_banner_idle">有新版本时可以先算增量补丁，更新时只下载变化的部分</string>
     <string name="delta_banner_running">正在计算增量补丁，稍等一会儿再刷新看看</string>
     <string name="delta_banner_ready">增量补丁已就绪（%1$d 个），点应用的「更新」只下载变化的部分</string>
-    <string name="delta_banner_failed">增量补丁计算失败，应用仍可整包更新</string>
+    <string name="delta_banner_failed">增量补丁没算出来（多半是手机上装的包和 Release 里的对不上），应用仍可整包更新</string>
     <string name="delta_banner_no_token">这个安装包没有内置增量 token，无法使用增量更新</string>
     <string name="delta_button_start">算增量</string>
     <string name="delta_button_refresh">刷新</string>
@@ -455,6 +455,8 @@
     <string name="update_check_interval_title">更新检查间隔</string>
     <string name="update_check_interval_description">在后台检查应用更新的频率</string>
     <string name="update_check_enabled_title">后台检查更新</string>
+    <string name="check_on_launch_title">进入应用时检查更新</string>
+    <string name="check_on_launch_description">每次打开应用时立即查一遍新版本（同一应用 30 分钟内不重复查）。</string>
     <string name="update_check_enabled_description">在后台周期性检查更新。可关闭以节省电量 — 你随时可在任意应用的详情页手动检查。</string>
     <string name="battery_optimization_card_title">允许后台更新</string>
     <string name="battery_optimization_card_description">你的设备会积极结束后台任务。把 Komi Store 加入电池优化白名单，定时更新检查和静默安装才能稳定运行。</string>

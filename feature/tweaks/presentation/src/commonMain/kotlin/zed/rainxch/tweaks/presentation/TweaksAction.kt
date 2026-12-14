@@ -140,6 +140,10 @@ sealed interface TweaksAction {
         val enabled: Boolean,
     ) : TweaksAction
 
+    data class OnCheckOnLaunchToggled(
+        val enabled: Boolean,
+    ) : TweaksAction
+
     data class OnIncludePreReleasesToggled(
         val enabled: Boolean,
     ) : TweaksAction

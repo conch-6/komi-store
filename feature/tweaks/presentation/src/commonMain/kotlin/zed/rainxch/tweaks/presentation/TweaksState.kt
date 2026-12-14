@@ -56,6 +56,7 @@ data class TweaksState(
     val rootAvailability: RootAvailability = RootAvailability.UNAVAILABLE,
     val autoUpdateEnabled: Boolean = false,
     val updateCheckEnabled: Boolean = true,
+    val checkOnLaunchEnabled: Boolean = true,
     val updateCheckIntervalHours: Long = 12L,
     val includePreReleases: Boolean = false,
     val isHideSeenEnabled: Boolean = false,

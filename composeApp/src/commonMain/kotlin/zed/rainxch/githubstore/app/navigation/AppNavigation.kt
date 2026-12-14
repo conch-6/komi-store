@@ -123,11 +123,11 @@ fun AppNavigation(
                         currentScreen = desktopDrawerCurrent,
                         onNavigate = { target ->
                             navController.navigate(target) {
-                                popUpTo(GithubStoreGraph.AppsScreen) {
+                                popUpTo(GithubStoreGraph.ExploreScreen) {
                                     saveState = true
                                 }
                                 launchSingleTop = true
-                                restoreState = target != GithubStoreGraph.AppsScreen
+                                restoreState = target != GithubStoreGraph.ExploreScreen
                             }
                         },
                         rail = rail,
@@ -171,7 +171,7 @@ fun AppNavigation(
                         val motion = LocalPersonality.current.motion
                         NavHost(
                             navController = navController,
-                            startDestination = GithubStoreGraph.AppsScreen,
+                            startDestination = GithubStoreGraph.ExploreScreen,
                             modifier = Modifier.background(LocalPersonality.current.colors.background),
                             enterTransition = {
                                 val from = initialState.bottomNavIndex()
@@ -782,7 +782,7 @@ fun AppNavigation(
                                         if (fromReviews) {
                                             navController.navigateUp()
                                         } else {
-                                            navController.navigate(GithubStoreGraph.AppsScreen) {
+                                            navController.navigate(GithubStoreGraph.ExploreScreen) {
                                                 popUpTo(0) {
                                                     inclusive = true
                                                 }
@@ -1108,12 +1108,12 @@ fun AppNavigation(
                             currentScreen = currentScreen,
                             onNavigate = {
                                 navController.navigate(it) {
-                                    popUpTo(GithubStoreGraph.AppsScreen) {
+                                    popUpTo(GithubStoreGraph.ExploreScreen) {
                                         saveState = true
                                     }
 
                                     launchSingleTop = true
-                                    restoreState = it != GithubStoreGraph.AppsScreen
+                                    restoreState = it != GithubStoreGraph.ExploreScreen
                                 }
                             },
                             isUpdateAvailable = appsState.apps.any { it.installedApp.isUpdateAvailable },

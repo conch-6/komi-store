@@ -222,6 +222,16 @@ fun updatesSectionContent(
                     )
                 },
             )
+            SettingsRow(
+                title = stringResource(Res.string.check_on_launch_title),
+                subtitle = stringResource(Res.string.check_on_launch_description),
+                trailing = {
+                    KomiSwitch(
+                        checked = state.checkOnLaunchEnabled,
+                        onCheckedChange = { onAction(TweaksAction.OnCheckOnLaunchToggled(it)) },
+                    )
+                },
+            )
             IntervalBlock(
                 selectedIntervalHours = state.updateCheckIntervalHours,
                 enabled = state.updateCheckEnabled,

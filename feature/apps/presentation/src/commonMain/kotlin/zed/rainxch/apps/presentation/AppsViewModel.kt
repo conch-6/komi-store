@@ -416,6 +416,22 @@ class AppsViewModel(
 
     private fun AppItem.withRating(rating: RepoRating?): AppItem = copy(ratingAverage = rating?.average, ratingCount = rating?.count ?: 0)
 
+    // Opening the app looks for new releases right away unless the user turned that off in Tweaks.
+    private fun checkForUpdatesOnLaunch() {
+        viewModelScope.launch {
+            val enabled =
+                try {
+                    tweaksRepository.getCheckOnLaunchEnabled().first()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.debug("Could not read the check-on-launch setting: ${e.message}")
+                    true
+                }
+            if (enabled) autoCheckForUpdatesIfNeeded()
+        }
+    }
+
     private fun autoCheckForUpdatesIfNeeded() {
         val now = System.currentTimeMillis()
         val lastCheck = maxOf(lastAutoCheckTimestamp, oldestTrackedCheck())
@@ -585,7 +601,7 @@ class AppsViewModel(
             }
 
             AppsAction.OnLifecycleResume -> {
-                autoCheckForUpdatesIfNeeded()
+                checkForUpdatesOnLaunch()
                 refreshDeltaStatus()
             }
 

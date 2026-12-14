@@ -205,6 +205,13 @@ class TweaksRepositoryImpl(
         ksafe.safePut(K_UPDATE_CHECK_ENABLED, enabled)
     }
 
+    override fun getCheckOnLaunchEnabled(): Flow<Boolean> = gatedGetFlow(K_CHECK_ON_LAUNCH, true)
+
+    override suspend fun setCheckOnLaunchEnabled(enabled: Boolean) {
+        migrationDeferred.await()
+        ksafe.safePut(K_CHECK_ON_LAUNCH, enabled)
+    }
+
     override fun getUpdateCheckInterval(): Flow<Long> = gatedGetFlow(K_UPDATE_CHECK_INTERVAL, DEFAULT_UPDATE_CHECK_INTERVAL_HOURS)
 
     override suspend fun setUpdateCheckInterval(hours: Long) {
@@ -586,6 +593,7 @@ class TweaksRepositoryImpl(
         private const val K_INSTALLER_ATTRIBUTION = "installer_attribution"
         private const val K_AUTO_UPDATE = "auto_update_enabled"
         private const val K_UPDATE_CHECK_ENABLED = "update_check_enabled"
+        private const val K_CHECK_ON_LAUNCH = "check_on_launch_enabled"
         private const val K_UPDATE_CHECK_INTERVAL = "update_check_interval_hours"
         private const val K_INCLUDE_PRE_RELEASES = "include_pre_releases"
         private const val K_HIDE_SEEN_ENABLED = "hide_seen_enabled"

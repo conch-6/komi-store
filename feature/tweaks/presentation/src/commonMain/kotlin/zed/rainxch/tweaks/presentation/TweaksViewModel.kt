@@ -112,6 +112,7 @@ class TweaksViewModel(
                     loadAutoUpdatePreference()
                     loadUpdateCheckInterval()
                     loadUpdateCheckEnabled()
+                    loadCheckOnLaunchEnabled()
                     loadIncludePreReleases()
                     loadHideSeenEnabled()
                     loadScrollbarEnabled()
@@ -446,6 +447,16 @@ class TweaksViewModel(
             tweaksRepository.getUpdateCheckInterval().collect { hours ->
                 _state.update {
                     it.copy(updateCheckIntervalHours = hours)
+                }
+            }
+        }
+    }
+
+    private fun loadCheckOnLaunchEnabled() {
+        viewModelScope.launch {
+            tweaksRepository.getCheckOnLaunchEnabled().collect { enabled ->
+                _state.update {
+                    it.copy(checkOnLaunchEnabled = enabled)
                 }
             }
         }
@@ -929,6 +940,12 @@ class TweaksViewModel(
                     if (_state.value.updateCheckEnabled) {
                         updateScheduleManager.reschedule(action.hours)
                     }
+                }
+            }
+
+            is TweaksAction.OnCheckOnLaunchToggled -> {
+                viewModelScope.launch {
+                    tweaksRepository.setCheckOnLaunchEnabled(action.enabled)
                 }
             }
 
