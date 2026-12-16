@@ -377,7 +377,7 @@ class RunsAppRepositoryImpl(
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             val total = sizeBytes.takeIf { it > 0L }
             var done = 0L
-            var lastReported = 0L
+            var lastReported = 0
             response.body.byteStream().use { input ->
                 into.outputStream().use { output ->
                     val buffer = ByteArray(IO_BUFFER_BYTES)
