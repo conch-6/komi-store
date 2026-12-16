@@ -57,6 +57,7 @@ import zed.rainxch.core.domain.repository.DeltaRepository
 import zed.rainxch.core.domain.repository.ExternalImportRepository
 import zed.rainxch.core.domain.repository.InstalledAppsRepository
 import zed.rainxch.core.domain.repository.ReviewsRepository
+import zed.rainxch.core.domain.repository.RunsAppRepository
 import zed.rainxch.core.domain.repository.TweaksRepository
 import zed.rainxch.core.domain.system.DownloadOrchestrator
 import zed.rainxch.core.domain.system.DownloadSpec
@@ -91,6 +92,7 @@ class AppsViewModel(
     private val externalImportRepository: ExternalImportRepository,
     private val systemInstallSerializer: SystemInstallSerializer,
     private val deltaRepository: DeltaRepository,
+    private val runsAppRepository: RunsAppRepository,
     private val reviewsRepository: ReviewsRepository,
     private val appScope: CoroutineScope,
 ) : ViewModel() {
@@ -140,6 +142,7 @@ class AppsViewModel(
     init {
         observeOrchestratorDownloads()
         observeDeltaState()
+        observeRunsApp()
     }
 
     // The delta workflow status lives in the repository; the banner reads it off this state.
@@ -147,6 +150,39 @@ class AppsViewModel(
         appScope.launch {
             deltaRepository.observeState().collect { delta ->
                 _state.update { it.copy(delta = delta) }
+            }
+        }
+    }
+
+    private fun observeRunsApp() {
+        appScope.launch {
+            runsAppRepository.observeState().collect { runs ->
+                _state.update { it.copy(runsApp = runs) }
+            }
+        }
+    }
+
+    // One extra API call per resume: dsh-Go's builds are Actions runs, not Releases.
+    private fun refreshRunsApp() {
+        viewModelScope.launch {
+            try {
+                runsAppRepository.refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.debug("RunsApp: refresh failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun updateRunsApp() {
+        viewModelScope.launch {
+            try {
+                runsAppRepository.update()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.debug("RunsApp: update failed: ${e.message}")
             }
         }
     }
@@ -588,6 +624,16 @@ class AppsViewModel(
                 refreshDeltaStatus()
             }
 
+            AppsAction.OnUpdateRunsApp -> {
+                updateRunsApp()
+            }
+
+            is AppsAction.OnSetRunsAppToken -> {
+                viewModelScope.launch {
+                    runCatching { runsAppRepository.setToken(action.token) }
+                }
+            }
+
             AppsAction.OnCancelUpdateAll -> {
                 cancelAllUpdates()
             }
@@ -603,6 +649,7 @@ class AppsViewModel(
             AppsAction.OnLifecycleResume -> {
                 checkForUpdatesOnLaunch()
                 refreshDeltaStatus()
+                refreshRunsApp()
             }
 
             AppsAction.OnToggleUpToDateSection -> {

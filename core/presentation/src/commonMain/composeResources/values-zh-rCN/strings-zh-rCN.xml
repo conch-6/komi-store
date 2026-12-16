@@ -15,6 +15,22 @@
     <string name="no_apps_found">未找到应用</string>
 
     <string name="update_all">全部更新</string>
+    <string name="runs_app_latest">最新构建 #%1$d · %2$s · %3$s</string>
+    <string name="runs_app_installed_version">已装 %1$s（构建 #%2$d）</string>
+    <string name="runs_app_not_installed">未安装</string>
+    <string name="runs_app_no_runs">还没有成功的构建</string>
+    <string name="runs_app_install">安装</string>
+    <string name="runs_app_update">更新</string>
+    <string name="runs_app_up_to_date">已是最新</string>
+    <string name="runs_app_phase_checking">正在检查…</string>
+    <string name="runs_app_phase_delta">正在算增量补丁（要几分钟），完成后自动下载合并</string>
+    <string name="runs_app_phase_downloading">下载中 %1$d%%</string>
+    <string name="runs_app_phase_installing">正在安装…</string>
+    <string name="runs_app_token">令牌</string>
+    <string name="runs_app_token_title">GitHub 令牌</string>
+    <string name="runs_app_token_hint">下载 Actions 产物即使公开仓也要令牌；不填就用安装包内置的。在 GitHub 设置 → 开发者设置 → 个人访问令牌生成，勾选 repo 权限即可。</string>
+    <string name="runs_app_token_save">保存</string>
+    <string name="runs_app_token_cancel">取消</string>
     <string name="delta_banner_idle">有新版本时可以先算增量补丁，更新时只下载变化的部分</string>
     <string name="delta_banner_running">正在计算增量补丁，稍等一会儿再刷新看看</string>
     <string name="delta_banner_ready">增量补丁已就绪（%1$d 个），点应用的「更新」只下载变化的部分</string>

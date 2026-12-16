@@ -55,6 +55,12 @@ sealed interface AppsAction {
 
     data object OnRefreshDelta : AppsAction
 
+    data object OnUpdateRunsApp : AppsAction
+
+    data class OnSetRunsAppToken(
+        val token: String,
+    ) : AppsAction
+
     data object OnCancelUpdateAll : AppsAction
 
     data object OnCheckAllForUpdates : AppsAction

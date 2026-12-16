@@ -227,6 +227,7 @@ class DeltaRepositoryImpl(
                     putJsonObject("inputs") {
                         put("apps", apps.toString())
                         put("title", "komi: ${requests.size} 个应用")
+                        put("token", token())
                     }
                 }
             val request =

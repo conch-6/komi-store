@@ -19,6 +19,7 @@ import zed.rainxch.apps.presentation.model.UpdateAllProgress
 import zed.rainxch.apps.presentation.model.VariantOption
 import zed.rainxch.apps.presentation.model.VariantPickerError
 import zed.rainxch.core.domain.repository.DeltaState
+import zed.rainxch.core.domain.repository.RunsAppState
 import zed.rainxch.core.domain.system.OrchestratedDownload
 import zed.rainxch.core.domain.system.RepoMatchSuggestion
 
@@ -32,6 +33,7 @@ data class AppsState(
     val updateAllProgress: UpdateAllProgress? = null,
     val updateAllButtonEnabled: Boolean = true,
     val delta: DeltaState = DeltaState(),
+    val runsApp: RunsAppState = RunsAppState(repo = "conch-6/dsh-Go"),
     val isCheckingForUpdates: Boolean = false,
     val lastCheckedTimestamp: Long? = null,
     val isRefreshing: Boolean = false,

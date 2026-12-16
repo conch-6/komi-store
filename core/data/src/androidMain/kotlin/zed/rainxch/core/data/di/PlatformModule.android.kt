@@ -240,6 +240,15 @@ actual val corePlatformModule =
             )
         }
 
+        single<zed.rainxch.core.domain.repository.RunsAppRepository> {
+            zed.rainxch.core.data.delta.RunsAppRepositoryImpl(
+                files = get(),
+                packageMonitor = get(),
+                installer = get(),
+                deltaRepository = get(),
+            )
+        }
+
         single<ClipboardHelper> {
             AndroidClipboardHelper(androidContext())
         }

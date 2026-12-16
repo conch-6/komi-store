@@ -42,6 +42,7 @@ import zed.rainxch.apps.presentation.components.AdvancedAppSettingsBottomSheet
 import zed.rainxch.apps.presentation.components.AppsSectionHeader
 import zed.rainxch.apps.presentation.components.AppsTopbar
 import zed.rainxch.apps.presentation.components.DeltaBanner
+import zed.rainxch.apps.presentation.components.RunsAppCard
 import zed.rainxch.apps.presentation.components.ImportSummarySheet
 import zed.rainxch.apps.presentation.components.LinkAppBottomSheet
 import zed.rainxch.apps.presentation.components.PendingDiscardSheet
@@ -511,6 +512,14 @@ fun AppsScreen(
                                                 onToggleExpanded = { onAction(AppsAction.OnToggleUpdatesSection) },
                                             )
                                         }
+                                    }
+
+                                    item(key = "runs-app", span = StaggeredGridItemSpan.FullLine) {
+                                        RunsAppCard(
+                                            state = state.runsApp,
+                                            onUpdate = { onAction(AppsAction.OnUpdateRunsApp) },
+                                            onSetToken = { onAction(AppsAction.OnSetRunsAppToken(it)) },
+                                        )
                                     }
 
                                     if (state.updateApps.isNotEmpty()) {
