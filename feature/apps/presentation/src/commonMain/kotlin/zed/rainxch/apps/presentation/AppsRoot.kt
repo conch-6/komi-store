@@ -514,12 +514,14 @@ fun AppsScreen(
                                         }
                                     }
 
-                                    item(key = "runs-app", span = StaggeredGridItemSpan.FullLine) {
-                                        RunsAppCard(
-                                            state = state.runsApp,
-                                            onUpdate = { onAction(AppsAction.OnUpdateRunsApp) },
-                                            onSetToken = { onAction(AppsAction.OnSetRunsAppToken(it)) },
-                                        )
+                                    state.runsApps.forEach { runs ->
+                                        item(key = "runs-app-${'$'}{runs.repo}", span = StaggeredGridItemSpan.FullLine) {
+                                            RunsAppCard(
+                                                state = runs,
+                                                onUpdate = { onAction(AppsAction.OnUpdateRunsApp(runs.repo)) },
+                                                onSetToken = { onAction(AppsAction.OnSetRunsAppToken(it)) },
+                                            )
+                                        }
                                     }
 
                                     if (state.updateApps.isNotEmpty()) {

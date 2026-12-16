@@ -157,7 +157,7 @@ class AppsViewModel(
     private fun observeRunsApp() {
         appScope.launch {
             runsAppRepository.observeState().collect { runs ->
-                _state.update { it.copy(runsApp = runs) }
+                _state.update { it.copy(runsApps = runs) }
             }
         }
     }
@@ -175,14 +175,14 @@ class AppsViewModel(
         }
     }
 
-    private fun updateRunsApp() {
+    private fun updateRunsApp(repo: String) {
         viewModelScope.launch {
             try {
-                runsAppRepository.update()
+                runsAppRepository.update(repo)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.debug("RunsApp: update failed: ${e.message}")
+                logger.debug("RunsApp: update of $repo failed: ${e.message}")
             }
         }
     }
@@ -624,8 +624,8 @@ class AppsViewModel(
                 refreshDeltaStatus()
             }
 
-            AppsAction.OnUpdateRunsApp -> {
-                updateRunsApp()
+            is AppsAction.OnUpdateRunsApp -> {
+                updateRunsApp(action.repo)
             }
 
             is AppsAction.OnSetRunsAppToken -> {

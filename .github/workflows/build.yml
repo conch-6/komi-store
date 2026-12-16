@@ -1,0 +1,77 @@
+# 在复刻仓直接构建 Komi（仅自用）：签名密钥只放本仓 Actions Secrets。
+# 不发 Release，产物 zip 里就是 APK（和 dsh-Go 一样：靠成功的 runs 当版本源）。
+name: build-apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+env:
+  JAVA_VERSION: '21'
+  JAVA_DISTRIBUTION: 'temurin'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 准备签名信息和 token
+        env:
+          KOMI_KEYSTORE_B64: ${{ secrets.KOMI_KEYSTORE_B64 }}
+          KOMI_KEYSTORE_PASSWORD: ${{ secrets.KOMI_KEYSTORE_PASSWORD }}
+          KOMI_KEY_PASSWORD: ${{ secrets.KOMI_KEY_PASSWORD }}
+          KOMI_KEY_ALIAS: ${{ secrets.KOMI_KEY_ALIAS }}
+          DELTA_GITHUB_TOKEN: ${{ secrets.DELTA_GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$KOMI_KEYSTORE_B64" | base64 -d > komi.jks
+          echo "KOMI_KEYSTORE_PATH=$(pwd)/komi.jks" >> "$GITHUB_ENV"
+          echo "KOMI_KEYSTORE_PASSWORD=$KOMI_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KOMI_KEY_PASSWORD=$KOMI_KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "KOMI_KEY_ALIAS=$KOMI_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "DELTA_GITHUB_TOKEN=$DELTA_GITHUB_TOKEN" >> "$GITHUB_ENV"
+
+      - name: JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - name: Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: 构建 Release
+        # --continue：尽量把所有模块都编一遍，一轮报全错误而不是一次只冒一个
+        run: |
+          set +e
+          ./gradlew :androidApp:assembleRelease --no-daemon --continue > gradle.log 2>&1
+          status=$?
+          tail -n 30 gradle.log
+          if [ "$status" -ne 0 ]; then
+            echo "::group::错误汇总"
+            grep -E "^e: |What went wrong|Caused by:|Task .* FAILED" gradle.log | head -150
+            echo "::endgroup::"
+            exit "$status"
+          fi
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: komi-arm64
+          path: androidApp/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0

@@ -33,7 +33,7 @@ data class AppsState(
     val updateAllProgress: UpdateAllProgress? = null,
     val updateAllButtonEnabled: Boolean = true,
     val delta: DeltaState = DeltaState(),
-    val runsApp: RunsAppState = RunsAppState(repo = "conch-6/dsh-Go"),
+    val runsApps: List<RunsAppState> = emptyList(),
     val isCheckingForUpdates: Boolean = false,
     val lastCheckedTimestamp: Long? = null,
     val isRefreshing: Boolean = false,

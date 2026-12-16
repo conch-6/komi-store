@@ -2,9 +2,9 @@ package zed.rainxch.core.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 
-// A repo that ships APKs only as GitHub Actions artifacts — no Releases, so the newest successful
+// Repos that ship APKs only as GitHub Actions artifacts — no Releases, so the newest successful
 // run's artifact is the latest build and the previous successful one is what the device runs.
-// Kept apart from the library: one card, one repo, no Release matching involved.
+// Kept apart from the library: one card per repo, no Release matching involved.
 enum class RunsAppPhase {
     IDLE,
     CHECKING,
@@ -32,15 +32,17 @@ data class RunsAppState(
 )
 
 interface RunsAppRepository {
-    fun observeState(): Flow<RunsAppState>
+    fun observeState(): Flow<List<RunsAppState>>
 
-    // Reads the newest successful runs and the installed state; cheap enough for every resume.
+    // Reads the newest successful runs and the installed state of every tracked repo; cheap enough
+    // for every resume.
     suspend fun refresh()
 
-    // Installs the newest successful run's artifact: via a delta patch when the installed build
+    // Installs [repo]'s newest successful run artifact: via a delta patch when the installed build
     // matches a still-listed run, otherwise the whole artifact zip.
-    suspend fun update()
+    suspend fun update(repo: String)
 
-    // Artifact downloads need a token even on public repos; blank resets to the built-in one.
+    // Artifact downloads need a token even on public repos; one token is shared by every repo.
+    // Blank resets to the built-in one.
     suspend fun setToken(token: String)
 }
