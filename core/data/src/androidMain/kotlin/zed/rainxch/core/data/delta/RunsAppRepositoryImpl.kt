@@ -8,12 +8,9 @@ import java.net.Proxy
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
-import java.util.zip.ZipFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -26,6 +23,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import zed.rainxch.core.data.BuildKonfig
+import zed.rainxch.core.data.data_source.TokenStore
 import zed.rainxch.core.data.network.ProxyManager
 import zed.rainxch.core.data.services.FileLocationsProvider
 import zed.rainxch.core.domain.model.settings.ProxyConfig
@@ -43,6 +41,7 @@ import zed.rainxch.core.domain.system.PackageMonitor
 private data class RunsAppConfig(
     val repo: String,
     val filePrefix: String,
+    val packageName: String,
 )
 
 @Serializable
@@ -96,13 +95,15 @@ private data class ArtListDto(
  * Apps that ship via Actions artifacts instead of Releases. Newest successful run = latest build;
  * its artifact is a zip with the APK inside. Updating goes through the same delta workflow as the
  * library apps — the artifact zip URL is handed over as old/new "asset" and the workflow unzips
- * it — or falls back to downloading the whole zip. One shared token covers every repo.
+ * it. No full-zip fallback: the tracked apps are always installed on the device. Tokens resolve
+ * as: manual override → the logged-in GitHub account token → the build-time PAT.
  */
 class RunsAppRepositoryImpl(
     private val files: FileLocationsProvider,
     private val packageMonitor: PackageMonitor,
     private val installer: Installer,
     private val deltaRepository: DeltaRepository,
+    private val tokenStore: TokenStore,
 ) : RunsAppRepository {
     private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
@@ -127,7 +128,7 @@ class RunsAppRepositoryImpl(
         _state.update { current ->
             loaded.map { fresh ->
                 val old = current.firstOrNull { it.repo == fresh.repo } ?: fresh
-                if (old.busy) old.copy(hasToken = token().isNotEmpty()) else fresh.copy(hasToken = token().isNotEmpty())
+                if (old.busy) old else fresh
             }
         }
     }
@@ -143,29 +144,32 @@ class RunsAppRepositoryImpl(
             val latest = runs.firstOrNull() ?: error("没有成功的构建")
             val latestArtifact = firstArtifact(repo, latest.id) ?: error("最新构建没有产物")
             val install = stored.installed[repo]
-            val installed = installedInfo(config)
-            if (installed != null && install?.installedRunId == latest.id) {
+            if (install?.installedRunId == latest.id) {
                 setStateFor(repo) { it.copy(busy = false, phase = RunsAppPhase.IDLE) }
                 return
             }
-
+            val installed = installedInfo(config)
+                ?: error("手机里没找到这个应用（${config.packageName}）")
             installer.ensurePermissionsOrThrow("apk")
             val fileName = "${config.filePrefix}-${latest.run_number}.apk"
+            val sha =
+                deltaRepository.installedApkSha256(installed.packageName)
+                    ?: error("读不到已装应用的 APK")
 
-            var done = false
-            if (installed != null) {
-                val oldRun = runs.firstOrNull { it.id == install?.installedRunId }
-                val sha = deltaRepository.installedApkSha256(installed.packageName)
-                if (oldRun != null && sha != null) {
-                    val oldArtifact = firstArtifact(repo, oldRun.id)
-                    if (oldArtifact != null) {
-                        done = deltaInstall(config, oldArtifact, latestArtifact, installed.packageName, sha, fileName, latest.id)
-                    }
+            // 一律走增量：没有记录（或记录的构建已过期）就按新到旧逐个候选旧构建去试，
+            // 算补丁的工作流会先核对已装包的 sha256，对不上就换下一个候选。
+            val candidates =
+                buildList {
+                    install?.installedRunId?.let { add(it) }
+                    runs.forEach { run -> if (run.id != latest.id) add(run.id) }
+                }.distinct().take(4)
+            for (runId in candidates) {
+                val oldArtifact = firstArtifact(repo, runId) ?: continue
+                if (deltaInstall(config, oldArtifact, latestArtifact, installed.packageName, sha, fileName, latest.id)) {
+                    return
                 }
             }
-            if (!done) {
-                fullInstall(config, latestArtifact, fileName, latest.id)
-            }
+            error("增量没算成：已装版本对不上最近几次构建")
         } catch (e: CancellationException) {
             setStateFor(repo) { it.copy(busy = false, phase = RunsAppPhase.IDLE) }
             throw e
@@ -175,14 +179,6 @@ class RunsAppRepositoryImpl(
                 it.copy(busy = false, phase = RunsAppPhase.FAILED, message = e.message ?: "")
             }
         }
-    }
-
-    override suspend fun setToken(token: String) {
-        lock.withLock {
-            stored = stored.copy(token = token.trim())
-            save(stored)
-        }
-        publishToken()
     }
 
     private suspend fun loadRepoState(config: RunsAppConfig): RunsAppState {
@@ -258,27 +254,6 @@ class RunsAppRepositoryImpl(
         // 到这里都算"增量路线成功"：交给安装器（无论系统弹窗还是静默装）后不再整包兜底。
         launchInstall(config, fileName, runId)
         return true
-    }
-
-    private suspend fun fullInstall(
-        config: RunsAppConfig,
-        artifact: ArtInfo,
-        fileName: String,
-        runId: Long,
-    ) {
-        setStateFor(config.repo) { it.copy(phase = RunsAppPhase.DOWNLOADING) }
-        val dir = File(files.appDownloadsDir())
-        val zipFile = File(dir, "$fileName.zip")
-        try {
-            downloadArtifactZip(config.repo, artifact.id, artifact.size_in_bytes, zipFile) { percent ->
-                setStateFor(config.repo) { it.copy(progressPercent = percent) }
-            }
-            val target = File(dir, fileName)
-            extractApk(zipFile, target)
-            launchInstall(config, fileName, runId)
-        } finally {
-            zipFile.delete()
-        }
     }
 
     private suspend fun launchInstall(
@@ -394,10 +369,12 @@ class RunsAppRepositoryImpl(
             .artifacts
             .firstOrNull { !it.expired }
 
+    // 这两个应用在目标设备上永远装着：没有存档记录时按已知包名直接找。
     private suspend fun installedInfo(config: RunsAppConfig) =
-        stored.installed[config.repo]?.packageName?.takeIf { it.isNotBlank() }?.let { packageName ->
-            packageMonitor.getInstalledPackageInfo(packageName)?.takeIf { it.isInstalled }
-        }
+        (stored.installed[config.repo]?.packageName?.takeIf { it.isNotBlank() } ?: config.packageName)
+            .let { packageName ->
+                packageMonitor.getInstalledPackageInfo(packageName)?.takeIf { it.isInstalled }
+            }
 
     private suspend fun get(
         repo: String,
@@ -420,66 +397,6 @@ class RunsAppRepositoryImpl(
         }
     }
 
-    private suspend fun downloadArtifactZip(
-        repo: String,
-        artifactId: Long,
-        sizeBytes: Long,
-        into: File,
-        onProgress: suspend (Int) -> Unit,
-    ) {
-        val request =
-            Request
-                .Builder()
-                .url("$GITHUB_API/$repo/actions/artifacts/$artifactId/zip")
-                .header("Authorization", "Bearer ${token()}")
-                .get()
-                .build()
-        withContext(Dispatchers.IO) {
-            buildClient(ProxyManager.currentConfig(ProxyScope.DOWNLOAD))
-                .newCall(request)
-                .execute()
-                .use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    val total = sizeBytes.takeIf { it > 0L }
-                    var done = 0L
-                    var lastReported = 0
-                    response.body.byteStream().use { input ->
-                        into.outputStream().use { output ->
-                            val buffer = ByteArray(IO_BUFFER_BYTES)
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val read = input.read(buffer)
-                                if (read <= 0) break
-                                output.write(buffer, 0, read)
-                                done += read
-                                val percent = percentOf(done, total)
-                                if (percent != null && percent > lastReported) {
-                                    onProgress(percent)
-                                    lastReported = percent
-                                }
-                            }
-                            onProgress(lastReported)
-                        }
-                    }
-                }
-        }
-    }
-
-    private fun extractApk(
-        zipFile: File,
-        into: File,
-    ) {
-        ZipFile(zipFile).use { zip ->
-            val entry =
-                zip.entries().asSequence()
-                    .firstOrNull { !it.isDirectory && it.name.endsWith(".apk", ignoreCase = true) }
-                    ?: error("产物 zip 里没有 APK")
-            into.outputStream().use { output ->
-                zip.getInputStream(entry).use { it.copyTo(output) }
-            }
-        }
-    }
-
     private fun buildClient(config: ProxyConfig): OkHttpClient =
         OkHttpClient
             .Builder()
@@ -496,17 +413,18 @@ class RunsAppRepositoryImpl(
 
     private inline fun <reified T> decode(text: String): T = json.decodeFromString(text)
 
-    private fun token(): String = stored.token.ifBlank { BuildKonfig.DELTA_GITHUB_TOKEN.trim() }
+    // 令牌三级回退：手动存过的 → 应用内 GitHub 登录的账号令牌 → 打包时内置的 PAT。
+    private suspend fun token(): String {
+        stored.token.trim().takeIf { it.isNotEmpty() }?.let { return it }
+        tokenStore.currentToken()?.accessToken?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        return BuildKonfig.DELTA_GITHUB_TOKEN.trim()
+    }
 
     private fun setStateFor(
         repo: String,
         reducer: (RunsAppState) -> RunsAppState,
     ) {
         _state.update { list -> list.map { if (it.repo == repo) reducer(it) else it } }
-    }
-
-    private fun publishToken() {
-        _state.update { list -> list.map { it.copy(hasToken = token().isNotEmpty()) } }
     }
 
     private fun save(state: StoredRunsState) {
@@ -563,22 +481,16 @@ class RunsAppRepositoryImpl(
             Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate().toString()
         }.getOrDefault("")
 
-    private fun percentOf(
-        done: Long,
-        total: Long?,
-    ): Int? = total?.takeIf { it > 0L }?.let { (done * 100 / it).toInt().coerceIn(0, 100) }
-
     private companion object {
         const val DSH_GO_REPO = "conch-6/dsh-Go"
         const val KOMI_REPO = "conch-6/komi-store"
         val CONFIGS =
             listOf(
-                RunsAppConfig(repo = DSH_GO_REPO, filePrefix = "dsh-go"),
-                RunsAppConfig(repo = KOMI_REPO, filePrefix = "komi"),
+                RunsAppConfig(repo = DSH_GO_REPO, filePrefix = "dsh-go", packageName = "io.github.ccch1mneyyy.dsh_app"),
+                RunsAppConfig(repo = KOMI_REPO, filePrefix = "komi", packageName = "com.komi.teny"),
             )
         const val GITHUB_API = "https://api.github.com/repos"
         const val STATE_FILE_NAME = ".runs-app-state.json"
-        const val IO_BUFFER_BYTES = 64 * 1024
         const val PATCH_POLL_MS = 10_000L
         const val PATCH_TIMEOUT_MS = 25 * 60_000L
     }

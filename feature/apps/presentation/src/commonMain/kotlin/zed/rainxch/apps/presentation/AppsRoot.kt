@@ -519,7 +519,6 @@ fun AppsScreen(
                                             RunsAppCard(
                                                 state = runs,
                                                 onUpdate = { onAction(AppsAction.OnUpdateRunsApp(runs.repo)) },
-                                                onSetToken = { onAction(AppsAction.OnSetRunsAppToken(it)) },
                                             )
                                         }
                                     }

@@ -246,6 +246,7 @@ actual val corePlatformModule =
                 packageMonitor = get(),
                 installer = get(),
                 deltaRepository = get(),
+                tokenStore = get(),
             )
         }
 

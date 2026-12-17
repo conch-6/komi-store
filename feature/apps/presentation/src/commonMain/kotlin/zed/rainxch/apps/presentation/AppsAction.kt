@@ -59,9 +59,7 @@ sealed interface AppsAction {
         val repo: String,
     ) : AppsAction
 
-    data class OnSetRunsAppToken(
-        val token: String,
-    ) : AppsAction
+
 
     data object OnCancelUpdateAll : AppsAction
 

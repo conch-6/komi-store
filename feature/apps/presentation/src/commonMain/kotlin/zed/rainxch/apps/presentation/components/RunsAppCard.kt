@@ -11,17 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,22 +50,10 @@ import zed.rainxch.githubstore.core.presentation.res.runs_app_up_to_date
 fun RunsAppCard(
     state: RunsAppState,
     onUpdate: () -> Unit,
-    onSetToken: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalPersonality.current.colors
     val shape = LocalPersonality.current.shape
-    var showTokenDialog by remember { mutableStateOf(false) }
-
-    if (showTokenDialog) {
-        TokenDialog(
-            onSave = { token ->
-                showTokenDialog = false
-                if (token.isNotBlank()) onSetToken(token.trim())
-            },
-            onDismiss = { showTokenDialog = false },
-        )
-    }
 
     Box(
         modifier = modifier
@@ -98,12 +78,6 @@ fun RunsAppCard(
                         role = KomiTextRole.CardTitle,
                         color = colors.onPrimaryContainer,
                         modifier = Modifier.weight(1f),
-                    )
-                    KomiButton(
-                        onClick = { showTokenDialog = true },
-                        label = stringResource(Res.string.runs_app_token),
-                        variant = KomiButtonVariant.Outline,
-                        size = KomiButtonSize.Sm,
                     )
                 }
 
@@ -204,36 +178,3 @@ private fun formatSize(bytes: Long): String {
     return "${bytes / (1024L * 1024L)}MB"
 }
 
-@Composable
-private fun TokenDialog(
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var text by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.runs_app_token_title)) },
-        text = {
-            Column {
-                Text(stringResource(Res.string.runs_app_token_hint))
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(text) }) {
-                Text(stringResource(Res.string.runs_app_token_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.runs_app_token_cancel))
-            }
-        },
-    )
-}

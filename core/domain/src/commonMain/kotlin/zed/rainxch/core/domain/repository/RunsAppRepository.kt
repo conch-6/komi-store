@@ -24,7 +24,6 @@ data class RunsAppState(
     val artifactSizeBytes: Long = 0L,
     val installedVersion: String = "",
     val installedRunNumber: Int = 0,
-    val hasToken: Boolean = false,
     val busy: Boolean = false,
     val phase: RunsAppPhase = RunsAppPhase.IDLE,
     val progressPercent: Int? = null,
@@ -41,8 +40,4 @@ interface RunsAppRepository {
     // Installs [repo]'s newest successful run artifact: via a delta patch when the installed build
     // matches a still-listed run, otherwise the whole artifact zip.
     suspend fun update(repo: String)
-
-    // Artifact downloads need a token even on public repos; one token is shared by every repo.
-    // Blank resets to the built-in one.
-    suspend fun setToken(token: String)
 }

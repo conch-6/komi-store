@@ -628,11 +628,6 @@ class AppsViewModel(
                 updateRunsApp(action.repo)
             }
 
-            is AppsAction.OnSetRunsAppToken -> {
-                viewModelScope.launch {
-                    runCatching { runsAppRepository.setToken(action.token) }
-                }
-            }
 
             AppsAction.OnCancelUpdateAll -> {
                 cancelAllUpdates()
