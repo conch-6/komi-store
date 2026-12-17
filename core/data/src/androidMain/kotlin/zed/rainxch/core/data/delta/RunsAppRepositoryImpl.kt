@@ -383,7 +383,7 @@ class RunsAppRepositoryImpl(
         return false
     }
 
-    private suspend fun successfulRuns(repo: String): RunInfo =
+    private suspend fun successfulRuns(repo: String): List<RunInfo> =
         decode<RunsListDto>(get(repo, "actions/runs?status=success&per_page=10")).workflow_runs
 
     private suspend fun firstArtifact(
