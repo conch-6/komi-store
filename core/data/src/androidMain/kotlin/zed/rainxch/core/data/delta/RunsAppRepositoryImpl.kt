@@ -158,7 +158,7 @@ class RunsAppRepositoryImpl(
         try {
             val runs = successfulDeltaRuns()
             val match =
-                runs.firstNotNullOfOrNull { matchDeltaRun(it, config.app) }
+                latestDeltaMatch(runs, config.app)
                     ?: error("没有成功的增量构建")
             val install = stored.installed[config.app]
             if (install?.installedRunId == match.sourceRunId) {
@@ -217,7 +217,7 @@ class RunsAppRepositoryImpl(
         val base = _state.value.firstOrNull { it.app == config.app } ?: RunsAppState(app = config.app)
         return try {
             val match =
-                runs.firstNotNullOfOrNull { matchDeltaRun(it, config.app) }
+                latestDeltaMatch(runs, config.app)
                     ?: return base.copy(
                         latestRunId = null,
                         latestRunNumber = 0,
@@ -386,6 +386,13 @@ class RunsAppRepositoryImpl(
         val sourceRunId = groups[2].toLongOrNull() ?: return null
         return DeltaMatch(run = run, sourceRunNumber = sourceRunNumber, sourceRunId = sourceRunId)
     }
+
+    // Two builds finishing at nearly the same time can create their delta runs out of order;
+    // the source run id is the build order, so take the largest matching one.
+    private fun latestDeltaMatch(
+        runs: List<RunInfo>,
+        app: String,
+    ): DeltaMatch? = runs.mapNotNull { matchDeltaRun(it, app) }.maxByOrNull { it.sourceRunId }
 
     private suspend fun successfulDeltaRuns(): List<RunInfo> =
         decode<RunsListDto>(get("$DELTA_REPO", "actions/workflows/$DELTA_WORKFLOW/runs?status=success&per_page=100"))
