@@ -409,9 +409,14 @@ class RunsAppRepositoryImpl(
                 .url("$GITHUB_API/$repo/$path")
                 .header("Accept", "application/vnd.github+json")
         token().takeIf { it.isNotBlank() }?.let { builder.header("Authorization", "Bearer $it") }
-        return call(builder.get().build(), ProxyScope.DISCOVERY).use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body.string()
+        return withContext(Dispatchers.IO) {
+            buildClient(ProxyManager.currentConfig(ProxyScope.DISCOVERY))
+                .newCall(builder.get().build())
+                .execute()
+                .use { response ->
+                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                    response.body.string()
+                }
         }
     }
 
@@ -429,29 +434,34 @@ class RunsAppRepositoryImpl(
                 .header("Authorization", "Bearer ${token()}")
                 .get()
                 .build()
-        call(request, ProxyScope.DOWNLOAD).use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val total = sizeBytes.takeIf { it > 0L }
-            var done = 0L
-            var lastReported = 0
-            response.body.byteStream().use { input ->
-                into.outputStream().use { output ->
-                    val buffer = ByteArray(IO_BUFFER_BYTES)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        output.write(buffer, 0, read)
-                        done += read
-                        val percent = percentOf(done, total)
-                        if (percent != null && percent > lastReported) {
-                            onProgress(percent)
-                            lastReported = percent
+        withContext(Dispatchers.IO) {
+            buildClient(ProxyManager.currentConfig(ProxyScope.DOWNLOAD))
+                .newCall(request)
+                .execute()
+                .use { response ->
+                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                    val total = sizeBytes.takeIf { it > 0L }
+                    var done = 0L
+                    var lastReported = 0
+                    response.body.byteStream().use { input ->
+                        into.outputStream().use { output ->
+                            val buffer = ByteArray(IO_BUFFER_BYTES)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                output.write(buffer, 0, read)
+                                done += read
+                                val percent = percentOf(done, total)
+                                if (percent != null && percent > lastReported) {
+                                    onProgress(percent)
+                                    lastReported = percent
+                                }
+                            }
+                            onProgress(lastReported)
                         }
                     }
-                    onProgress(lastReported)
                 }
-            }
         }
     }
 
@@ -469,14 +479,6 @@ class RunsAppRepositoryImpl(
             }
         }
     }
-
-    private suspend fun call(
-        request: Request,
-        scope: ProxyScope,
-    ): okhttp3.Response =
-        withContext(Dispatchers.IO) {
-            buildClient(ProxyManager.currentConfig(scope)).newCall(request).execute()
-        }
 
     private fun buildClient(config: ProxyConfig): OkHttpClient =
         OkHttpClient

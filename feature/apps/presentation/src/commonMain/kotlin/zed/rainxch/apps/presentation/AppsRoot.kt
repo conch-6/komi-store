@@ -515,7 +515,7 @@ fun AppsScreen(
                                     }
 
                                     state.runsApps.forEach { runs ->
-                                        item(key = "runs-app-${'$'}{runs.repo}", span = StaggeredGridItemSpan.FullLine) {
+                                        item(key = "runs-app-${runs.repo}", span = StaggeredGridItemSpan.FullLine) {
                                             RunsAppCard(
                                                 state = runs,
                                                 onUpdate = { onAction(AppsAction.OnUpdateRunsApp(runs.repo)) },
