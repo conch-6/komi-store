@@ -23,4 +23,11 @@ class DesktopDeltaRepository : DeltaRepository {
         newUrl: String,
         suggestedFileName: String?,
     ): Flow<DownloadProgress>? = null
+
+    override suspend fun patchedDownloadFromArtifact(
+        artifactId: Long,
+        packageName: String,
+        suggestedFileName: String,
+        token: String,
+    ): Flow<DownloadProgress>? = null
 }

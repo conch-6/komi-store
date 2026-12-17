@@ -10,10 +10,8 @@ import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,9 +26,7 @@ import zed.rainxch.core.data.network.ProxyManager
 import zed.rainxch.core.data.services.FileLocationsProvider
 import zed.rainxch.core.domain.model.settings.ProxyConfig
 import zed.rainxch.core.domain.model.settings.ProxyScope
-import zed.rainxch.core.domain.repository.DeltaAppRequest
 import zed.rainxch.core.domain.repository.DeltaRepository
-import zed.rainxch.core.domain.repository.DeltaStatus
 import zed.rainxch.core.domain.repository.RunsAppPhase
 import zed.rainxch.core.domain.repository.RunsAppRepository
 import zed.rainxch.core.domain.repository.RunsAppState
@@ -39,7 +35,7 @@ import zed.rainxch.core.domain.system.Installer
 import zed.rainxch.core.domain.system.PackageMonitor
 
 private data class RunsAppConfig(
-    val repo: String,
+    val app: String,
     val filePrefix: String,
     val packageName: String,
 )
@@ -51,6 +47,8 @@ private data class RepoInstall(
     val installedVersion: String = "",
     val pendingVersion: String = "",
     val pendingRunId: Long? = null,
+    val installedRunNumber: Int = 0,
+    val pendingRunNumber: Int = 0,
 )
 
 @Serializable
@@ -68,7 +66,7 @@ private data class StoredRunsState(
 @Serializable
 private data class RunInfo(
     val id: Long = 0L,
-    val run_number: Int = 0,
+    val name: String = "",
     val display_title: String = "",
     val created_at: String = "",
 )
@@ -91,12 +89,18 @@ private data class ArtListDto(
     val artifacts: List<ArtInfo> = emptyList(),
 )
 
+private data class DeltaMatch(
+    val run: RunInfo,
+    val sourceRunNumber: Int,
+    val sourceRunId: Long,
+)
+
 /**
- * Apps that ship via Actions artifacts instead of Releases. Newest successful run = latest build;
- * its artifact is a zip with the APK inside. Updating goes through the same delta workflow as the
- * library apps — the artifact zip URL is handed over as old/new "asset" and the workflow unzips
- * it. No full-zip fallback: the tracked apps are always installed on the device. Tokens resolve
- * as: manual override → the logged-in GitHub account token → the build-time PAT.
+ * Apps that ship via Actions artifacts instead of Releases. The build workflow itself triggers a
+ * delta run in conch-6/delta after every successful build; this repository only reads the delta
+ * repo's runs, matches them by run name (<app>-<build run number>-<build run id>) and applies the
+ * newest successful patch. No access to the source repos' Actions and no dispatching anymore.
+ * Tokens resolve as: manual override -> logged-in GitHub account token -> build-time PAT.
  */
 class RunsAppRepositoryImpl(
     private val files: FileLocationsProvider,
@@ -111,7 +115,7 @@ class RunsAppRepositoryImpl(
     private val configs = CONFIGS
 
     private val _state =
-        MutableStateFlow(configs.map { RunsAppState(repo = it.repo) })
+        MutableStateFlow(configs.map { RunsAppState(app = it.app) })
 
     private val stateFile: File? by lazy {
         runCatching { File(files.appDownloadsDir(), STATE_FILE_NAME) }.getOrNull()
@@ -124,144 +128,147 @@ class RunsAppRepositoryImpl(
     override fun observeState(): Flow<List<RunsAppState>> = _state
 
     override suspend fun refresh() {
-        val loaded = configs.map { config -> loadRepoState(config) }
+        val runs =
+            try {
+                successfulDeltaRuns()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.w(e) { "RunsApp: could not read the delta runs" }
+                _state.update { current ->
+                    current.map { it.copy(message = "检查失败：${e.message ?: ""}") }
+                }
+                return
+            }
+        val loaded = configs.map { config -> loadRepoState(config, runs) }
         _state.update { current ->
             loaded.map { fresh ->
-                val old = current.firstOrNull { it.repo == fresh.repo } ?: fresh
+                val old = current.firstOrNull { it.app == fresh.app } ?: fresh
                 if (old.busy) old else fresh
             }
         }
     }
 
-    override suspend fun update(repo: String) {
-        val config = configs.firstOrNull { it.repo == repo } ?: return
-        if (_state.value.firstOrNull { it.repo == repo }?.busy == true) return
-        setStateFor(repo) {
+    override suspend fun update(app: String) {
+        val config = configs.firstOrNull { it.app == app } ?: return
+        if (_state.value.firstOrNull { it.app == app }?.busy == true) return
+        setStateFor(app) {
             it.copy(busy = true, phase = RunsAppPhase.CHECKING, progressPercent = null, message = "")
         }
         try {
-            val runs = successfulRuns(repo)
-            val latest = runs.firstOrNull() ?: error("没有成功的构建")
-            val latestArtifact = firstArtifact(repo, latest.id) ?: error("最新构建没有产物")
-            val install = stored.installed[repo]
-            if (install?.installedRunId == latest.id) {
-                setStateFor(repo) { it.copy(busy = false, phase = RunsAppPhase.IDLE) }
+            val runs = successfulDeltaRuns()
+            val match =
+                runs.firstNotNullOfOrNull { matchDeltaRun(it, config.app) }
+                    ?: error("没有成功的增量构建")
+            val install = stored.installed[config.app]
+            if (install?.installedRunId == match.sourceRunId) {
+                setStateFor(app) { it.copy(busy = false, phase = RunsAppPhase.IDLE) }
                 return
             }
+            val artifact =
+                firstArtifact(match.run.id, config.packageName)
+                    ?: error("最新增量没有产物")
             val installed = installedInfo(config)
                 ?: error("手机里没找到这个应用（${config.packageName}）")
             installer.ensurePermissionsOrThrow("apk")
-            val fileName = "${config.filePrefix}-${latest.run_number}.apk"
+            val fileName = "${config.filePrefix}-${match.sourceRunNumber}.apk"
             val sha =
                 deltaRepository.installedApkSha256(installed.packageName)
                     ?: error("读不到已装应用的 APK")
 
-            // 一律走增量：没有记录（或记录的构建已过期）就按新到旧逐个候选旧构建去试，
-            // 算补丁的工作流会先核对已装包的 sha256，对不上就换下一个候选。
-            val candidates =
-                buildList {
-                    install?.installedRunId?.let { add(it) }
-                    runs.forEach { run -> if (run.id != latest.id) add(run.id) }
-                }.distinct().take(4)
-            for (runId in candidates) {
-                val oldArtifact = firstArtifact(repo, runId) ?: continue
-                if (deltaInstall(config, oldArtifact, latestArtifact, installed.packageName, sha, fileName, latest.id)) {
-                    return
+            val flow =
+                deltaRepository.patchedDownloadFromArtifact(
+                    artifactId = artifact.id,
+                    packageName = config.packageName,
+                    suggestedFileName = fileName,
+                    token = token(),
+                ) ?: error("拿不到增量补丁")
+            setStateFor(app) { it.copy(phase = RunsAppPhase.DOWNLOADING) }
+            flow.collect { progress ->
+                progress.percent?.let { percent ->
+                    setStateFor(app) { it.copy(progressPercent = percent) }
                 }
             }
-            error("增量没算成：已装版本对不上最近几次构建")
+            launchInstall(config, fileName, match.sourceRunNumber, match.sourceRunId)
         } catch (e: CancellationException) {
-            setStateFor(repo) { it.copy(busy = false, phase = RunsAppPhase.IDLE) }
+            setStateFor(app) { it.copy(busy = false, phase = RunsAppPhase.IDLE) }
             throw e
         } catch (e: Exception) {
-            Logger.w(e) { "RunsApp: update of $repo failed" }
-            setStateFor(repo) {
-                it.copy(busy = false, phase = RunsAppPhase.FAILED, message = e.message ?: "")
+            Logger.w(e) { "RunsApp: update of $app failed" }
+            setStateFor(app) {
+                it.copy(
+                    busy = false,
+                    phase = RunsAppPhase.FAILED,
+                    message =
+                        if (e.message?.contains("not the build the patch was diffed against") == true) {
+                            "最新增量与手机已装版本对不上"
+                        } else {
+                            e.message ?: ""
+                        },
+                )
             }
         }
     }
 
-    private suspend fun loadRepoState(config: RunsAppConfig): RunsAppState {
-        val base = _state.value.firstOrNull { it.repo == config.repo } ?: RunsAppState(repo = config.repo)
+    private suspend fun loadRepoState(
+        config: RunsAppConfig,
+        runs: List<RunInfo>,
+    ): RunsAppState {
+        val base = _state.value.firstOrNull { it.app == config.app } ?: RunsAppState(app = config.app)
         return try {
-            val runs = successfulRuns(config.repo)
-            val latest =
-                runs.firstOrNull()
-                    ?: return base.copy(message = "还没有成功的构建")
+            val match =
+                runs.firstNotNullOfOrNull { matchDeltaRun(it, config.app) }
+                    ?: return base.copy(
+                        latestRunId = null,
+                        latestRunNumber = 0,
+                        latestTitle = "",
+                        latestDate = "",
+                        artifactName = "",
+                        artifactSizeBytes = 0L,
+                        message = "还没有成功的增量构建",
+                    )
             val artifact =
-                firstArtifact(config.repo, latest.id)
-                    ?: return base.copy(message = "最新构建没有产物")
+                firstArtifact(match.run.id, config.packageName)
+                    ?: return base.copy(
+                        latestRunId = null,
+                        latestRunNumber = 0,
+                        latestTitle = "",
+                        latestDate = "",
+                        artifactName = "",
+                        artifactSizeBytes = 0L,
+                        message = "最新增量没有产物",
+                    )
             reconcilePendingInstall(config)
             val installed = installedInfo(config)
-            val install = stored.installed[config.repo]
+            val install = stored.installed[config.app]
             base.copy(
-                latestRunId = latest.id,
-                latestRunNumber = latest.run_number,
-                latestTitle = latest.display_title,
-                latestDate = formatDate(latest.created_at),
+                latestRunId = match.run.id,
+                latestRunNumber = match.sourceRunNumber,
+                latestTitle = match.run.display_title.ifBlank { match.run.name },
+                latestDate = formatDate(match.run.created_at),
                 artifactName = artifact.name,
                 artifactSizeBytes = artifact.size_in_bytes,
                 installedVersion = installed?.versionName ?: "",
-                installedRunNumber =
-                    runs.firstOrNull { run -> run.id == install?.installedRunId }?.run_number ?: 0,
+                installedRunNumber = installedRunNumber(install, match),
                 message = "",
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.w(e) { "RunsApp: refresh of ${config.repo} failed" }
+            Logger.w(e) { "RunsApp: refresh of ${config.app} failed" }
             base.copy(message = "检查失败：${e.message ?: ""}")
         }
-    }
-
-    // Installs via the shared delta workflow; true when the update reached the installer, so the
-    // caller must not fall back to the whole zip.
-    private suspend fun deltaInstall(
-        config: RunsAppConfig,
-        oldArtifact: ArtInfo,
-        latestArtifact: ArtInfo,
-        packageName: String,
-        sha256: String,
-        fileName: String,
-        runId: Long,
-    ): Boolean {
-        setStateFor(config.repo) { it.copy(phase = RunsAppPhase.DELTA_WAITING) }
-        val oldUrl = "$GITHUB_API/${config.repo}/actions/artifacts/${oldArtifact.id}/zip"
-        val newUrl = "$GITHUB_API/${config.repo}/actions/artifacts/${latestArtifact.id}/zip"
-        val reason =
-            deltaRepository.start(
-                listOf(
-                    DeltaAppRequest(
-                        packageName = packageName,
-                        oldUrl = oldUrl,
-                        newUrl = newUrl,
-                        oldSha256 = sha256,
-                    ),
-                ),
-            )
-        if (reason != null) {
-            Logger.w { "RunsApp: delta dispatch rejected: $reason" }
-            return false
-        }
-        if (!awaitPatchReady(newUrl)) return false
-        val flow = deltaRepository.patchedDownload(newUrl, fileName) ?: return false
-        setStateFor(config.repo) { it.copy(phase = RunsAppPhase.DOWNLOADING) }
-        flow.collect { progress ->
-            progress.percent?.let { percent ->
-                setStateFor(config.repo) { it.copy(progressPercent = percent) }
-            }
-        }
-        // 到这里都算"增量路线成功"：交给安装器（无论系统弹窗还是静默装）后不再整包兜底。
-        launchInstall(config, fileName, runId)
-        return true
     }
 
     private suspend fun launchInstall(
         config: RunsAppConfig,
         fileName: String,
-        runId: Long,
+        sourceRunNumber: Int,
+        sourceRunId: Long,
     ) {
-        setStateFor(config.repo) { it.copy(phase = RunsAppPhase.INSTALLING, progressPercent = null) }
+        setStateFor(config.app) {
+            it.copy(phase = RunsAppPhase.INSTALLING, progressPercent = null)
+        }
         val path = File(files.appDownloadsDir(), fileName).path
         val info = installer.getApkInfoExtractor().extractPackageInfo(path)
         val versionName = info?.versionName ?: ""
@@ -274,19 +281,26 @@ class RunsAppRepositoryImpl(
                             installed =
                                 stored.installed +
                                     (
-                                        config.repo to RepoInstall(
-                                            installedRunId = runId,
+                                        config.app to RepoInstall(
+                                            installedRunId = sourceRunId,
                                             packageName = info?.packageName ?: "",
                                             installedVersion = versionName,
                                             pendingVersion = versionName,
-                                            pendingRunId = runId,
+                                            pendingRunId = sourceRunId,
+                                            installedRunNumber = sourceRunNumber,
+                                            pendingRunNumber = sourceRunNumber,
                                         )
                                     ),
                         )
                     save(stored)
                 }
-                setStateFor(config.repo) {
-                    it.copy(busy = false, phase = RunsAppPhase.IDLE, installedVersion = versionName)
+                setStateFor(config.app) {
+                    it.copy(
+                        busy = false,
+                        phase = RunsAppPhase.IDLE,
+                        installedVersion = versionName,
+                        installedRunNumber = sourceRunNumber,
+                    )
                 }
             }
 
@@ -299,17 +313,22 @@ class RunsAppRepositoryImpl(
                             installed =
                                 stored.installed +
                                     (
-                                        config.repo to
-                                            (stored.installed[config.repo] ?: RepoInstall()).copy(
+                                        config.app to
+                                            (stored.installed[config.app] ?: RepoInstall()).copy(
                                                 pendingVersion = versionName,
-                                                pendingRunId = runId,
+                                                pendingRunId = sourceRunId,
+                                                pendingRunNumber = sourceRunNumber,
                                             )
                                     ),
                         )
                     save(stored)
                 }
-                setStateFor(config.repo) {
-                    it.copy(busy = false, phase = RunsAppPhase.IDLE, message = "已交给系统安装，装好后打开应用看看")
+                setStateFor(config.app) {
+                    it.copy(
+                        busy = false,
+                        phase = RunsAppPhase.IDLE,
+                        message = "已交给系统安装，装好后打开应用看看",
+                    )
                 }
             }
         }
@@ -318,7 +337,7 @@ class RunsAppRepositoryImpl(
     // A delegated install may outlive this flow; when the device finally runs the recorded
     // version, the recorded run becomes the installed one.
     private suspend fun reconcilePendingInstall(config: RunsAppConfig) {
-        val install = stored.installed[config.repo] ?: return
+        val install = stored.installed[config.app] ?: return
         val pendingRunId = install.pendingRunId ?: return
         val pendingVersion = install.pendingVersion
         if (pendingVersion.isBlank()) return
@@ -330,11 +349,13 @@ class RunsAppRepositoryImpl(
                         installed =
                             stored.installed +
                                 (
-                                    config.repo to install.copy(
+                                    config.app to install.copy(
                                         installedRunId = pendingRunId,
+                                        installedRunNumber = install.pendingRunNumber,
                                         installedVersion = info.versionName,
                                         pendingVersion = "",
                                         pendingRunId = null,
+                                        pendingRunNumber = 0,
                                     )
                                 ),
                     )
@@ -343,35 +364,44 @@ class RunsAppRepositoryImpl(
         }
     }
 
-    private suspend fun awaitPatchReady(newUrl: String): Boolean {
-        val deadline = System.currentTimeMillis() + PATCH_TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            deltaRepository.refreshStatus()
-            val status = deltaRepository.observeState().first().status
-            when (status) {
-                DeltaStatus.READY -> return true
-                DeltaStatus.FAILED -> return false
-                else -> Unit
-            }
-            delay(PATCH_POLL_MS)
+    private fun installedRunNumber(
+        install: RepoInstall?,
+        match: DeltaMatch,
+    ): Int =
+        when {
+            install == null -> 0
+            install.installedRunNumber > 0 -> install.installedRunNumber
+            // Old state only stored the source run id; the delta run name carries it too.
+            install.installedRunId == match.sourceRunId -> match.sourceRunNumber
+            else -> 0
         }
-        return false
+
+    private fun matchDeltaRun(
+        run: RunInfo,
+        app: String,
+    ): DeltaMatch? {
+        val regex = Regex("^" + Regex.escape(app) + "-(\\d+)-(\\d+)$")
+        val groups = regex.matchEntire(run.name)?.groupValues ?: return null
+        val sourceRunNumber = groups[1].toIntOrNull() ?: return null
+        val sourceRunId = groups[2].toLongOrNull() ?: return null
+        return DeltaMatch(run = run, sourceRunNumber = sourceRunNumber, sourceRunId = sourceRunId)
     }
 
-    private suspend fun successfulRuns(repo: String): List<RunInfo> =
-        decode<RunsListDto>(get(repo, "actions/runs?status=success&per_page=10")).workflow_runs
+    private suspend fun successfulDeltaRuns(): List<RunInfo> =
+        decode<RunsListDto>(get("$DELTA_REPO", "actions/workflows/$DELTA_WORKFLOW/runs?status=success&per_page=100"))
+            .workflow_runs
 
     private suspend fun firstArtifact(
-        repo: String,
         runId: Long,
+        packageName: String,
     ): ArtInfo? =
-        decode<ArtListDto>(get(repo, "actions/runs/$runId/artifacts?per_page=100"))
+        decode<ArtListDto>(get("$DELTA_REPO", "actions/runs/$runId/artifacts?per_page=100"))
             .artifacts
-            .firstOrNull { !it.expired }
+            .firstOrNull { !it.expired && it.name == packageName }
 
     // 这两个应用在目标设备上永远装着：没有存档记录时按已知包名直接找。
     private suspend fun installedInfo(config: RunsAppConfig) =
-        (stored.installed[config.repo]?.packageName?.takeIf { it.isNotBlank() } ?: config.packageName)
+        (stored.installed[config.app]?.packageName?.takeIf { it.isNotBlank() } ?: config.packageName)
             .let { packageName ->
                 packageMonitor.getInstalledPackageInfo(packageName)?.takeIf { it.isInstalled }
             }
@@ -421,10 +451,10 @@ class RunsAppRepositoryImpl(
     }
 
     private fun setStateFor(
-        repo: String,
+        app: String,
         reducer: (RunsAppState) -> RunsAppState,
     ) {
-        _state.update { list -> list.map { if (it.repo == repo) reducer(it) else it } }
+        _state.update { list -> list.map { if (it.app == app) reducer(it) else it } }
     }
 
     private fun save(state: StoredRunsState) {
@@ -444,34 +474,38 @@ class RunsAppRepositoryImpl(
                 } else {
                     StoredRunsState()
                 }
-            if (raw.installed.isEmpty() && raw.legacyInstalledRunId != null) {
-                // 单仓库时代的存档：那会儿只记着 dsh-Go。
-                raw.copy(
-                    legacyInstalledRunId = null,
-                    legacyPackageName = "",
-                    legacyInstalledVersion = "",
-                    legacyPendingVersion = "",
-                    legacyPendingRunId = null,
-                    installed =
-                        mapOf(
-                            DSH_GO_REPO to RepoInstall(
+            val installed =
+                raw.installed.mapKeys { (key, _) ->
+                    when (key) {
+                        "conch-6/dsh-Go" -> DSH_GO_APP
+                        "conch-6/komi-store" -> KOMI_APP
+                        else -> key
+                    }
+                }
+            val migrated =
+                if (installed.isEmpty() && raw.legacyInstalledRunId != null) {
+                    // 单仓库时代的存档：那会儿只记着 dsh-Go。
+                    mapOf(
+                        DSH_GO_APP to
+                            RepoInstall(
                                 installedRunId = raw.legacyInstalledRunId,
                                 packageName = raw.legacyPackageName,
                                 installedVersion = raw.legacyInstalledVersion,
                                 pendingVersion = raw.legacyPendingVersion,
                                 pendingRunId = raw.legacyPendingRunId,
                             ),
-                        ),
-                )
-            } else {
-                raw.copy(
-                    legacyInstalledRunId = null,
-                    legacyPackageName = "",
-                    legacyInstalledVersion = "",
-                    legacyPendingVersion = "",
-                    legacyPendingRunId = null,
-                )
-            }
+                    )
+                } else {
+                    installed
+                }
+            raw.copy(
+                legacyInstalledRunId = null,
+                legacyPackageName = "",
+                legacyInstalledVersion = "",
+                legacyPendingVersion = "",
+                legacyPendingRunId = null,
+                installed = migrated,
+            )
         } catch (e: Exception) {
             StoredRunsState()
         }
@@ -482,16 +516,24 @@ class RunsAppRepositoryImpl(
         }.getOrDefault("")
 
     private companion object {
-        const val DSH_GO_REPO = "conch-6/dsh-Go"
-        const val KOMI_REPO = "conch-6/komi-store"
+        const val DSH_GO_APP = "dsh-Go"
+        const val KOMI_APP = "komi-store"
         val CONFIGS =
             listOf(
-                RunsAppConfig(repo = DSH_GO_REPO, filePrefix = "dsh-go", packageName = "io.github.ccch1mneyyy.dsh_app"),
-                RunsAppConfig(repo = KOMI_REPO, filePrefix = "komi", packageName = "com.komi.teny"),
+                RunsAppConfig(
+                    app = DSH_GO_APP,
+                    filePrefix = "dsh-go",
+                    packageName = "io.github.ccch1mneyyy.dsh_app",
+                ),
+                RunsAppConfig(
+                    app = KOMI_APP,
+                    filePrefix = "komi",
+                    packageName = "com.komi.teny",
+                ),
             )
+        const val DELTA_REPO = "conch-6/delta"
+        const val DELTA_WORKFLOW = "delta.yml"
         const val GITHUB_API = "https://api.github.com/repos"
         const val STATE_FILE_NAME = ".runs-app-state.json"
-        const val PATCH_POLL_MS = 10_000L
-        const val PATCH_TIMEOUT_MS = 25 * 60_000L
     }
 }

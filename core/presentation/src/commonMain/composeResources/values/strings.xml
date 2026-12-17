@@ -23,7 +23,7 @@
 
     <!-- Apps feature - Actions -->
     <string name="update_all">Update All</string>
-    <string name="runs_app_latest">最新构建 #%1$d · %2$s · %3$s</string>
+    <string name="runs_app_latest">最新构建 #%1$d · %2$s · 增量 %3$s</string>
     <string name="runs_app_installed_version">已装 %1$s（构建 #%2$d）</string>
     <string name="runs_app_not_installed">未安装</string>
     <string name="runs_app_no_runs">还没有成功的构建</string>
@@ -31,7 +31,6 @@
     <string name="runs_app_update">更新</string>
     <string name="runs_app_up_to_date">已是最新</string>
     <string name="runs_app_phase_checking">正在检查…</string>
-    <string name="runs_app_phase_delta">正在算增量补丁（要几分钟），完成后自动下载合并</string>
     <string name="runs_app_phase_downloading">下载中 %1$d%%</string>
     <string name="runs_app_phase_installing">正在安装…</string>
     <string name="runs_app_token">令牌</string>

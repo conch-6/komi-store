@@ -62,4 +62,15 @@ interface DeltaRepository {
         newUrl: String,
         suggestedFileName: String?,
     ): Flow<DownloadProgress>?
+
+    /**
+     * Downloads a precomputed patch artifact (from the delta repo), verifies it against the
+     * installed APK and merges it into [suggestedFileName]. Null when nothing can be applied.
+     */
+    suspend fun patchedDownloadFromArtifact(
+        artifactId: Long,
+        packageName: String,
+        suggestedFileName: String,
+        token: String,
+    ): Flow<DownloadProgress>?
 }

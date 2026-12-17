@@ -34,7 +34,6 @@ import zed.rainxch.githubstore.core.presentation.res.runs_app_latest
 import zed.rainxch.githubstore.core.presentation.res.runs_app_no_runs
 import zed.rainxch.githubstore.core.presentation.res.runs_app_not_installed
 import zed.rainxch.githubstore.core.presentation.res.runs_app_phase_checking
-import zed.rainxch.githubstore.core.presentation.res.runs_app_phase_delta
 import zed.rainxch.githubstore.core.presentation.res.runs_app_phase_downloading
 import zed.rainxch.githubstore.core.presentation.res.runs_app_phase_installing
 import zed.rainxch.githubstore.core.presentation.res.runs_app_token
@@ -74,7 +73,7 @@ fun RunsAppCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     KomiText(
-                        text = state.repo.substringAfter('/'),
+                        text = state.app,
                         role = KomiTextRole.CardTitle,
                         color = colors.onPrimaryContainer,
                         modifier = Modifier.weight(1f),
@@ -120,7 +119,6 @@ fun RunsAppCard(
                 val statusLine =
                     when (state.phase) {
                         RunsAppPhase.CHECKING -> stringResource(Res.string.runs_app_phase_checking)
-                        RunsAppPhase.DELTA_WAITING -> stringResource(Res.string.runs_app_phase_delta)
                         RunsAppPhase.DOWNLOADING ->
                             stringResource(Res.string.runs_app_phase_downloading, state.progressPercent ?: 0)
                         RunsAppPhase.INSTALLING -> stringResource(Res.string.runs_app_phase_installing)
@@ -175,6 +173,9 @@ fun RunsAppCard(
 
 private fun formatSize(bytes: Long): String {
     if (bytes <= 0L) return ""
-    return "${bytes / (1024L * 1024L)}MB"
+    return if (bytes < 1024L * 1024L) {
+        "${(bytes / 1024L).coerceAtLeast(1L)}KB"
+    } else {
+        "${bytes / (1024L * 1024L)}MB"
+    }
 }
-

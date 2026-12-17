@@ -2,20 +2,18 @@ package zed.rainxch.core.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 
-// Repos that ship APKs only as GitHub Actions artifacts — no Releases, so the newest successful
-// run's artifact is the latest build and the previous successful one is what the device runs.
-// Kept apart from the library: one card per repo, no Release matching involved.
+// Apps that ship APKs only as GitHub Actions artifacts — no Releases. Their builds precompute a
+// delta patch in conch-6/delta; one card per app, no Release matching involved.
 enum class RunsAppPhase {
     IDLE,
     CHECKING,
-    DELTA_WAITING,
     DOWNLOADING,
     INSTALLING,
     FAILED,
 }
 
 data class RunsAppState(
-    val repo: String = "",
+    val app: String = "",
     val latestRunId: Long? = null,
     val latestRunNumber: Int = 0,
     val latestTitle: String = "",
@@ -33,11 +31,10 @@ data class RunsAppState(
 interface RunsAppRepository {
     fun observeState(): Flow<List<RunsAppState>>
 
-    // Reads the newest successful runs and the installed state of every tracked repo; cheap enough
-    // for every resume.
+    // Reads the newest successful delta runs in conch-6/delta and the installed state of every
+    // tracked app; cheap enough for every resume.
     suspend fun refresh()
 
-    // Installs [repo]'s newest successful run artifact: via a delta patch when the installed build
-    // matches a still-listed run, otherwise the whole artifact zip.
-    suspend fun update(repo: String)
+    // Installs [app]'s newest precomputed delta patch, verified against the installed APK.
+    suspend fun update(app: String)
 }

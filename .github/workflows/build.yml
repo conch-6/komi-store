@@ -75,3 +75,12 @@ jobs:
           if-no-files-found: error
           retention-days: 90
           compression-level: 0
+
+      - name: 触发增量补丁
+        if: success()
+        uses: conch-6/delta/.github/actions/notify-delta@main
+        with:
+          app: komi-store
+          artifact: komi-arm64
+          package: com.komi.teny
+          token: ${{ secrets.DELTA_GITHUB_TOKEN }}

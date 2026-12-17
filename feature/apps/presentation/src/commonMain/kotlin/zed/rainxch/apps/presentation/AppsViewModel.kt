@@ -162,7 +162,7 @@ class AppsViewModel(
         }
     }
 
-    // One extra API call per resume: dsh-Go's builds are Actions runs, not Releases.
+    // One extra API call per resume: reads the precomputed delta runs from conch-6/delta.
     private fun refreshRunsApp() {
         viewModelScope.launch {
             try {
@@ -175,14 +175,14 @@ class AppsViewModel(
         }
     }
 
-    private fun updateRunsApp(repo: String) {
+    private fun updateRunsApp(app: String) {
         viewModelScope.launch {
             try {
-                runsAppRepository.update(repo)
+                runsAppRepository.update(app)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.debug("RunsApp: update of $repo failed: ${e.message}")
+                logger.debug("RunsApp: update of $app failed: ${e.message}")
             }
         }
     }
@@ -625,7 +625,7 @@ class AppsViewModel(
             }
 
             is AppsAction.OnUpdateRunsApp -> {
-                updateRunsApp(action.repo)
+                updateRunsApp(action.app)
             }
 
 

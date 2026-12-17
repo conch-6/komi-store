@@ -56,7 +56,7 @@ sealed interface AppsAction {
     data object OnRefreshDelta : AppsAction
 
     data class OnUpdateRunsApp(
-        val repo: String,
+        val app: String,
     ) : AppsAction
 
 

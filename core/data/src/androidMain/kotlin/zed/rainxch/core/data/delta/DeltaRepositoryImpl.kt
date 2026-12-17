@@ -227,7 +227,6 @@ class DeltaRepositoryImpl(
                     putJsonObject("inputs") {
                         put("apps", apps.toString())
                         put("title", "komi: ${requests.size} 个应用")
-                        put("token", token())
                     }
                 }
             val request =
@@ -293,28 +292,11 @@ class DeltaRepositoryImpl(
             val patchFile = File(dir, "$suggestedFileName.delta.hdiff")
             val mergedFile = File(dir, "$suggestedFileName.delta.apk")
             try {
-                downloadArtifact(artifact.id, artifact.sizeBytes, zipFile) { done, total ->
+                downloadArtifact(artifact.id, artifact.sizeBytes, zipFile, token()) { done, total ->
                     emit(DownloadProgress(done, total, percentOf(done, total)))
                 }
-
-                val info = unzipPatch(zipFile, patchFile)
-                check(info.newUrl == newUrl && info.id == packageName) { "patch targets another asset" }
-                check(sha256Of(patchFile.path) == info.patchSha256.lowercase()) { "patch checksum mismatch" }
-
-                val installedApk =
-                    packageMonitor.getInstalledPackageInfo(packageName)?.apkPath
-                        ?: error("installed APK is not readable")
-                check(sha256Of(installedApk) == info.oldSha256.lowercase()) {
-                    "the installed app is not the build the patch was diffed against"
-                }
-
-                Logger.i { "Delta: merging patch into $suggestedFileName (${info.patchSize} bytes)" }
-                check(HPatch.patch(installedApk, patchFile.path, mergedFile.path) == 0) { "patch failed" }
-                check(sha256Of(mergedFile.path) == info.newSha256.lowercase()) { "merged APK mismatch" }
-
-                val target = File(dir, suggestedFileName)
-                target.delete()
-                check(mergedFile.renameTo(target)) { "cannot move the merged APK into place" }
+                val info =
+                    applyDeltaPatch(zipFile, patchFile, mergedFile, packageName, suggestedFileName, newUrl)
                 emit(DownloadProgress(info.patchSize, info.patchSize, 100))
             } finally {
                 zipFile.delete()
@@ -322,6 +304,64 @@ class DeltaRepositoryImpl(
                 mergedFile.delete()
             }
         }.flowOn(Dispatchers.IO)
+    }
+
+    override suspend fun patchedDownloadFromArtifact(
+        artifactId: Long,
+        packageName: String,
+        suggestedFileName: String,
+        token: String,
+    ): Flow<DownloadProgress>? {
+        if (suggestedFileName.isBlank()) return null
+        return flow {
+            val dir = File(files.appDownloadsDir())
+            val zipFile = File(dir, "$suggestedFileName.delta.zip")
+            val patchFile = File(dir, "$suggestedFileName.delta.hdiff")
+            val mergedFile = File(dir, "$suggestedFileName.delta.apk")
+            try {
+                downloadArtifact(artifactId, 0L, zipFile, token) { done, total ->
+                    emit(DownloadProgress(done, total, percentOf(done, total)))
+                }
+                val info =
+                    applyDeltaPatch(zipFile, patchFile, mergedFile, packageName, suggestedFileName, expectedNewUrl = null)
+                emit(DownloadProgress(info.patchSize, info.patchSize, 100))
+            } finally {
+                zipFile.delete()
+                patchFile.delete()
+                mergedFile.delete()
+            }
+        }.flowOn(Dispatchers.IO)
+    }
+
+    private suspend fun applyDeltaPatch(
+        zipFile: File,
+        patchFile: File,
+        mergedFile: File,
+        packageName: String,
+        suggestedFileName: String,
+        expectedNewUrl: String?,
+    ): PatchInfo {
+        val info = unzipPatch(zipFile, patchFile)
+        check(info.id == packageName && (expectedNewUrl == null || info.newUrl == expectedNewUrl)) {
+            "patch targets another asset"
+        }
+        check(sha256Of(patchFile.path) == info.patchSha256.lowercase()) { "patch checksum mismatch" }
+
+        val installedApk =
+            packageMonitor.getInstalledPackageInfo(packageName)?.apkPath
+                ?: error("installed APK is not readable")
+        check(sha256Of(installedApk) == info.oldSha256.lowercase()) {
+            "the installed app is not the build the patch was diffed against"
+        }
+
+        Logger.i { "Delta: merging patch into $suggestedFileName (${info.patchSize} bytes)" }
+        check(HPatch.patch(installedApk, patchFile.path, mergedFile.path) == 0) { "patch failed" }
+        check(sha256Of(mergedFile.path) == info.newSha256.lowercase()) { "merged APK mismatch" }
+
+        val target = File(files.appDownloadsDir(), suggestedFileName)
+        target.delete()
+        check(mergedFile.renameTo(target)) { "cannot move the merged APK into place" }
+        return info
     }
 
     private suspend fun captureRunId() {
@@ -356,12 +396,13 @@ class DeltaRepositoryImpl(
         artifactId: Long,
         sizeBytes: Long,
         into: File,
+        token: String,
         onProgress: suspend (Long, Long?) -> Unit,
     ) {
         val request =
             Request.Builder()
                 .url("$API/actions/artifacts/$artifactId/zip")
-                .header("Authorization", "Bearer ${token()}")
+                .header("Authorization", "Bearer $token")
                 .get()
                 .build()
         call(request, ProxyScope.DOWNLOAD).use { response ->
