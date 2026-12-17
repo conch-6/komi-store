@@ -527,11 +527,11 @@ class RunsAppRepositoryImpl(
             if (raw.installed.isEmpty() && raw.legacyInstalledRunId != null) {
                 // 单仓库时代的存档：那会儿只记着 dsh-Go。
                 raw.copy(
-                    installedRunId = null,
-                    packageName = "",
-                    installedVersion = "",
-                    pendingVersion = "",
-                    pendingRunId = null,
+                    legacyInstalledRunId = null,
+                    legacyPackageName = "",
+                    legacyInstalledVersion = "",
+                    legacyPendingVersion = "",
+                    legacyPendingRunId = null,
                     installed =
                         mapOf(
                             DSH_GO_REPO to RepoInstall(
@@ -545,11 +545,11 @@ class RunsAppRepositoryImpl(
                 )
             } else {
                 raw.copy(
-                    installedRunId = null,
-                    packageName = "",
-                    installedVersion = "",
-                    pendingVersion = "",
-                    pendingRunId = null,
+                    legacyInstalledRunId = null,
+                    legacyPackageName = "",
+                    legacyInstalledVersion = "",
+                    legacyPendingVersion = "",
+                    legacyPendingRunId = null,
                 )
             }
         } catch (e: Exception) {
