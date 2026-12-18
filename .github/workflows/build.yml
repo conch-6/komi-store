@@ -27,20 +27,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 准备签名信息和 token
+      - name: 准备签名信息
         env:
           KOMI_KEYSTORE_B64: ${{ secrets.KOMI_KEYSTORE_B64 }}
           KOMI_KEYSTORE_PASSWORD: ${{ secrets.KOMI_KEYSTORE_PASSWORD }}
           KOMI_KEY_PASSWORD: ${{ secrets.KOMI_KEY_PASSWORD }}
           KOMI_KEY_ALIAS: ${{ secrets.KOMI_KEY_ALIAS }}
-          DELTA_GITHUB_TOKEN: ${{ secrets.DELTA_GITHUB_TOKEN }}
         run: |
           printf '%s' "$KOMI_KEYSTORE_B64" | base64 -d > komi.jks
           echo "KOMI_KEYSTORE_PATH=$(pwd)/komi.jks" >> "$GITHUB_ENV"
           echo "KOMI_KEYSTORE_PASSWORD=$KOMI_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "KOMI_KEY_PASSWORD=$KOMI_KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "KOMI_KEY_ALIAS=$KOMI_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "DELTA_GITHUB_TOKEN=$DELTA_GITHUB_TOKEN" >> "$GITHUB_ENV"
 
       - name: JDK
         uses: actions/setup-java@v4
@@ -75,12 +73,3 @@ jobs:
           if-no-files-found: error
           retention-days: 90
           compression-level: 0
-
-      - name: 触发增量补丁
-        if: success()
-        uses: conch-6/delta/.github/actions/notify-delta@main
-        with:
-          app: komi-store
-          artifact: komi-arm64
-          package: com.komi.teny
-          token: ${{ secrets.DELTA_GITHUB_TOKEN }}

@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.Preferences
 import kotlinx.coroutines.CoroutineScope
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
-import zed.rainxch.core.data.delta.DeltaRepositoryImpl
 import zed.rainxch.core.data.local.data_store.createAnnouncementsDataStore
 import zed.rainxch.core.data.local.data_store.createDataStore
 import zed.rainxch.core.data.local.db.AppDatabase
@@ -42,7 +41,6 @@ import zed.rainxch.core.domain.helpers.AppLauncher
 import zed.rainxch.core.domain.helpers.BrowserHelper
 import zed.rainxch.core.domain.helpers.ClipboardHelper
 import zed.rainxch.core.domain.helpers.ShareManager
-import zed.rainxch.core.domain.repository.DeltaRepository
 import zed.rainxch.core.domain.network.DigestVerifier
 import zed.rainxch.core.domain.network.Downloader
 import zed.rainxch.core.domain.repository.ExternalInstallerRepository
@@ -229,25 +227,6 @@ actual val corePlatformModule =
 
         single<DigestVerifier> {
             AndroidDigestVerifier()
-        }
-
-        single<DeltaRepository> {
-            DeltaRepositoryImpl(
-                files = get(),
-                packageMonitor = get(),
-                digestVerifier = get(),
-                appScope = get(),
-            )
-        }
-
-        single<zed.rainxch.core.domain.repository.RunsAppRepository> {
-            zed.rainxch.core.data.delta.RunsAppRepositoryImpl(
-                files = get(),
-                packageMonitor = get(),
-                installer = get(),
-                deltaRepository = get(),
-                tokenStore = get(),
-            )
         }
 
         single<ClipboardHelper> {

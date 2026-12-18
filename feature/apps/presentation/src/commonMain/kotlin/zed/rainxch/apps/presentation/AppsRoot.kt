@@ -41,8 +41,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import zed.rainxch.apps.presentation.components.AdvancedAppSettingsBottomSheet
 import zed.rainxch.apps.presentation.components.AppsSectionHeader
 import zed.rainxch.apps.presentation.components.AppsTopbar
-import zed.rainxch.apps.presentation.components.DeltaBanner
-import zed.rainxch.apps.presentation.components.RunsAppCard
 import zed.rainxch.apps.presentation.components.ImportSummarySheet
 import zed.rainxch.apps.presentation.components.LinkAppBottomSheet
 import zed.rainxch.apps.presentation.components.PendingDiscardSheet
@@ -510,25 +508,6 @@ fun AppsScreen(
                                                 onUpdateAll = { onAction(AppsAction.OnUpdateAll) },
                                                 onCancelUpdateAll = { onAction(AppsAction.OnCancelUpdateAll) },
                                                 onToggleExpanded = { onAction(AppsAction.OnToggleUpdatesSection) },
-                                            )
-                                        }
-                                    }
-
-                                    state.runsApps.forEach { runs ->
-                                        item(key = "runs-app-${runs.app}", span = StaggeredGridItemSpan.FullLine) {
-                                            RunsAppCard(
-                                                state = runs,
-                                                onUpdate = { onAction(AppsAction.OnUpdateRunsApp(runs.app)) },
-                                            )
-                                        }
-                                    }
-
-                                    if (state.updateApps.isNotEmpty()) {
-                                        item(key = "delta-banner", span = StaggeredGridItemSpan.FullLine) {
-                                            DeltaBanner(
-                                                state = state.delta,
-                                                onStart = { onAction(AppsAction.OnStartDelta) },
-                                                onRefresh = { onAction(AppsAction.OnRefreshDelta) },
                                             )
                                         }
                                     }
