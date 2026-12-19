@@ -427,6 +427,7 @@
     <string name="translate_to">번역 대상…</string>
     <string name="search_language">언어 검색</string>
     <string name="translation_failed">번역 실패. 다시 시도해주세요.</string>
+    <string name="translation_language_not_supported">이 번역 서비스는 %1$s를(을) 지원하지 않습니다.</string>
 
     <string name="open_github_link">GitHub 링크 열기</string>
     <string name="clipboard_link_detected">클립보드에서 GitHub 링크 감지됨</string>
@@ -1220,6 +1221,8 @@
     <string name="translation_provider_deepl">DeepL</string>
     <string name="translation_provider_libre">LibreTranslate</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">두바오</string>
+    <string name="translation_doubao_help">내장되어 있고 무료입니다. 두바오 입력법의 번역 서비스를 사용하므로 키나 계정이 필요 없습니다.</string>
     <string name="tweaks_app_info_app_name">Komi Store</string>
     <string name="tweaks_app_info_licenses_subtitle">앱에서 사용하는 라이브러리.</string>
     <string name="tweaks_app_info_licenses_title">오픈 소스 라이선스</string>

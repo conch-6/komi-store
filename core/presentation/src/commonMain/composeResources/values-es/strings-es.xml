@@ -402,6 +402,7 @@
     <string name="translate_to">Traducir a…</string>
     <string name="search_language">Buscar idioma</string>
     <string name="translation_failed">Error de traducción. Inténtalo de nuevo.</string>
+    <string name="translation_language_not_supported">Este servicio de traducción no admite %1$s.</string>
 
     <string name="open_github_link">Abrir enlace de GitHub</string>
     <string name="clipboard_link_detected">Enlace de GitHub detectado en el portapapeles</string>
@@ -1201,6 +1202,8 @@
     <string name="translation_provider_deepl">DeepL</string>
     <string name="translation_provider_libre">LibreTranslate</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">Doubao</string>
+    <string name="translation_doubao_help">Integrada y gratuita: usa el servicio de traducción del método de entrada Doubao, sin clave ni cuenta.</string>
     <string name="tweaks_app_info_app_name">Komi Store</string>
     <string name="tweaks_app_info_licenses_subtitle">Bibliotecas usadas en la app.</string>
     <string name="tweaks_app_info_licenses_title">Licencias de código abierto</string>

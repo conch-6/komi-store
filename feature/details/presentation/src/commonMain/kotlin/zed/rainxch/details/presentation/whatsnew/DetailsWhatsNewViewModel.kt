@@ -3,6 +3,7 @@ package zed.rainxch.details.presentation.whatsnew
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -15,10 +16,10 @@ import zed.rainxch.details.domain.repository.TranslationRepository
 import zed.rainxch.details.presentation.model.SupportedLanguages
 import zed.rainxch.details.presentation.model.TranslationState
 import zed.rainxch.details.presentation.model.WhatsNewReleaseUi
+import zed.rainxch.details.presentation.utils.translationErrorMessage
 import zed.rainxch.githubstore.core.presentation.res.Res
 import zed.rainxch.githubstore.core.presentation.res.failed_to_load
 import zed.rainxch.githubstore.core.presentation.res.no_release_notes
-import zed.rainxch.githubstore.core.presentation.res.translation_failed
 
 class DetailsWhatsNewViewModel(
     private val repositoryId: Long,
@@ -45,6 +46,7 @@ class DetailsWhatsNewViewModel(
         load()
     }
 
+    @Suppress("TooGenericExceptionCaught")
     fun translate(targetLanguageCode: String) {
         val body = rawReleases.firstOrNull()?.description.orEmpty()
         if (body.isBlank()) return
@@ -61,33 +63,37 @@ class DetailsWhatsNewViewModel(
             )
         }
         viewModelScope.launch {
-            runCatching {
-                translationRepository.translate(body, targetLanguageCode)
-            }.onSuccess { result ->
-                _state.update {
-                    it.copy(
-                        translation =
-                            it.translation.copy(
-                                isTranslating = false,
-                                translatedText = result.translatedText,
-                                isShowingTranslation = true,
-                                detectedSourceLanguage = result.detectedSourceLanguage,
-                                error = null,
-                            ),
-                    )
+            val result =
+                try {
+                    translationRepository.translate(body, targetLanguageCode)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val message = translationErrorMessage(e)
+                    _state.update {
+                        it.copy(
+                            translation =
+                                it.translation.copy(
+                                    isTranslating = false,
+                                    error = message,
+                                ),
+                        )
+                    }
+                    return@launch
                 }
-                rebuild()
-            }.onFailure { _ ->
-                _state.update {
-                    it.copy(
-                        translation =
-                            it.translation.copy(
-                                isTranslating = false,
-                                error = getString(Res.string.translation_failed),
-                            ),
-                    )
-                }
+            _state.update {
+                it.copy(
+                    translation =
+                        it.translation.copy(
+                            isTranslating = false,
+                            translatedText = result.translatedText,
+                            isShowingTranslation = true,
+                            detectedSourceLanguage = result.detectedSourceLanguage,
+                            error = null,
+                        ),
+                )
             }
+            rebuild()
         }
     }
 

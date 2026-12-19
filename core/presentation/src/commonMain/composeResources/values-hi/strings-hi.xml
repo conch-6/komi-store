@@ -429,6 +429,7 @@
     <string name="translate_to">अनुवाद करें…</string>
     <string name="search_language">भाषा खोजें</string>
     <string name="translation_failed">अनुवाद विफल। कृपया पुनः प्रयास करें।</string>
+    <string name="translation_language_not_supported">यह अनुवाद सेवा %1$s का समर्थन नहीं करती।</string>
 
     <string name="open_github_link">GitHub लिंक खोलें</string>
     <string name="clipboard_link_detected">क्लिपबोर्ड में GitHub लिंक मिला</string>
@@ -1224,6 +1225,8 @@
     <string name="translation_provider_deepl">DeepL</string>
     <string name="translation_provider_libre">LibreTranslate</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">डूबाओ</string>
+    <string name="translation_doubao_help">अंतर्निर्मित और निःशुल्क: यह डूबाओ इनपुट विधि की अनुवाद सेवा का उपयोग करती है, न कुंजी चाहिए न खाता।</string>
     <string name="tweaks_app_info_app_name">Komi Store</string>
     <string name="tweaks_app_info_licenses_subtitle">ऐप में उपयोग की गई लाइब्रेरियाँ।</string>
     <string name="tweaks_app_info_licenses_title">ओपन सोर्स लाइसेंस</string>

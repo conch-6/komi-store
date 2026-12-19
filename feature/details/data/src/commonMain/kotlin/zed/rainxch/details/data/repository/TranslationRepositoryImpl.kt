@@ -2,14 +2,13 @@ package zed.rainxch.details.data.repository
 
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import zed.rainxch.core.data.network.TranslationClientProvider
 import zed.rainxch.core.data.services.LocalizationManager
 import zed.rainxch.core.domain.model.settings.TranslationProvider
 import zed.rainxch.core.domain.repository.TweaksRepository
 import zed.rainxch.details.data.translation.DeeplTranslator
+import zed.rainxch.details.data.translation.DoubaoTranslator
 import zed.rainxch.details.data.translation.GoogleTranslator
 import zed.rainxch.details.data.translation.LibreTranslator
 import zed.rainxch.details.data.translation.MicrosoftTranslator
@@ -17,8 +16,6 @@ import zed.rainxch.details.data.translation.Translator
 import zed.rainxch.details.data.translation.YoudaoTranslator
 import zed.rainxch.details.domain.model.TranslationResult
 import zed.rainxch.details.domain.repository.TranslationRepository
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 class TranslationRepositoryImpl(
     private val localizationManager: LocalizationManager,
@@ -36,27 +33,39 @@ class TranslationRepositoryImpl(
     private val googleTranslator: GoogleTranslator =
         GoogleTranslator(httpClient = { httpClient }, json = json)
 
-    private val cacheMutex = Mutex()
-    private val cache = LinkedHashMap<CacheKey, CachedTranslation>(MAX_CACHE_SIZE, 0.75f, true)
+    private val doubaoTranslator: DoubaoTranslator =
+        DoubaoTranslator(httpClient = { httpClient }, json = json)
 
-    @OptIn(ExperimentalTime::class)
+    private val cache = TranslationCache()
+
     override suspend fun translate(
         text: String,
         targetLanguage: String,
         sourceLanguage: String,
     ): TranslationResult {
-        val cacheKey = CacheKey(text, targetLanguage, sourceLanguage)
-
-        cacheMutex.withLock {
-            cache[cacheKey]?.let { cached ->
-                if (!cached.isExpired()) return cached.result
-                cache.remove(cacheKey)
-            }
-        }
-
-        val protection = protectFromTranslation(text)
+        val cacheKey = TranslationCacheKey(text, targetLanguage, sourceLanguage)
 
         val translator = resolveTranslator()
+        val result =
+            cache.get(cacheKey) ?: run {
+                if (translator.keepsProtectedSpans) {
+                    translator.translate(text, targetLanguage, sourceLanguage)
+                } else {
+                    translateChunked(translator, text, targetLanguage, sourceLanguage)
+                }
+            }
+
+        cache.put(cacheKey, result)
+        return result
+    }
+
+    private suspend fun translateChunked(
+        translator: Translator,
+        text: String,
+        targetLanguage: String,
+        sourceLanguage: String,
+    ): TranslationResult {
+        val protection = protectFromTranslation(text)
         val chunks = chunkText(protection.maskedText, translator.maxChunkSize)
         val translatedParts = mutableListOf<Pair<String, String>>()
         var detectedLang: String? = null
@@ -75,20 +84,10 @@ class TranslationRepositoryImpl(
                 .joinToString("") { (text, delim) -> text + delim } +
                 translatedParts.lastOrNull()?.first.orEmpty()
 
-        val result =
-            TranslationResult(
-                translatedText = restoreProtectedSpans(joined, protection.spans),
-                detectedSourceLanguage = detectedLang,
-            )
-
-        cacheMutex.withLock {
-            if (cache.size >= MAX_CACHE_SIZE) {
-                val firstKey = cache.keys.first()
-                cache.remove(firstKey)
-            }
-            cache[cacheKey] = CachedTranslation(result)
-        }
-        return result
+        return TranslationResult(
+            translatedText = restoreProtectedSpans(joined, protection.spans),
+            detectedSourceLanguage = detectedLang,
+        )
     }
 
     private fun protectFromTranslation(text: String): TranslationProtection {
@@ -174,6 +173,10 @@ class TranslationRepositoryImpl(
         return when (provider) {
             TranslationProvider.GOOGLE -> {
                 googleTranslator
+            }
+
+            TranslationProvider.DOUBAO -> {
+                doubaoTranslator
             }
 
             TranslationProvider.YOUDAO -> {
@@ -289,23 +292,6 @@ class TranslationRepositoryImpl(
     }
 
     companion object {
-        private const val MAX_CACHE_SIZE = 50
-        private const val CACHE_TTL_MS = 30 * 60 * 1000L
-
         private const val LIBRE_TRANSLATE_DEFAULT_URL = "https://translate.disroot.org"
     }
-
-    @OptIn(ExperimentalTime::class)
-    private class CachedTranslation(
-        val result: TranslationResult,
-        private val timestamp: Long = Clock.System.now().toEpochMilliseconds(),
-    ) {
-        fun isExpired(): Boolean = Clock.System.now().toEpochMilliseconds() - timestamp > CACHE_TTL_MS
-    }
-
-    private data class CacheKey(
-        val text: String,
-        val targetLanguage: String,
-        val sourceLanguage: String,
-    )
 }

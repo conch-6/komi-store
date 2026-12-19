@@ -101,6 +101,7 @@ import zed.rainxch.details.presentation.model.SupportedLanguages
 import zed.rainxch.details.presentation.model.TranslationState
 import zed.rainxch.details.presentation.utils.autoTranslateTargetLanguage
 import zed.rainxch.details.presentation.utils.shouldAutoTranslate
+import zed.rainxch.details.presentation.utils.translationErrorMessage
 import zed.rainxch.githubstore.core.presentation.res.Res
 import zed.rainxch.githubstore.core.presentation.res.added_to_favourites
 import zed.rainxch.githubstore.core.presentation.res.details_unlink_external_app_failure
@@ -120,7 +121,6 @@ import zed.rainxch.githubstore.core.presentation.res.removed_from_favourites
 import zed.rainxch.githubstore.core.presentation.res.star_added
 import zed.rainxch.githubstore.core.presentation.res.star_removed
 import zed.rainxch.githubstore.core.presentation.res.star_sign_in_required
-import zed.rainxch.githubstore.core.presentation.res.translation_failed
 import zed.rainxch.githubstore.core.presentation.res.update_package_mismatch
 import zed.rainxch.githubstore.core.presentation.res.variant_first_pin_toast
 import zed.rainxch.githubstore.core.presentation.res.variant_first_pin_toast_generic
@@ -3521,16 +3521,15 @@ class DetailsViewModel(
                 throw e
             } catch (e: Exception) {
                 logger.error("Translation failed: ${e.message}")
+                val message = translationErrorMessage(e)
                 updateState(
                     getCurrentState().copy(
                         isTranslating = false,
-                        error = if (notifyFailure) getString(Res.string.translation_failed) else null,
+                        error = if (notifyFailure) message else null,
                     ),
                 )
                 if (notifyFailure) {
-                    _events.send(
-                        DetailsEvent.OnMessage(getString(Res.string.translation_failed)),
-                    )
+                    _events.send(DetailsEvent.OnMessage(message))
                 }
             }
         }

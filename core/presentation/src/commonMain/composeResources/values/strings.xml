@@ -549,6 +549,7 @@
     <string name="translate_to">Translate to…</string>
     <string name="search_language">Search language</string>
     <string name="translation_failed">Translation failed. Please try again.</string>
+    <string name="translation_language_not_supported">This translation service does not support %1$s.</string>
     <string name="select_language">Select language</string>
 
     <!-- Search - GitHub Link -->
@@ -882,6 +883,8 @@
     <string name="translation_deepl_saved">DeepL key saved</string>
     <string name="translation_deepl_get_free_key">Get a free DeepL key →</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">Doubao</string>
+    <string name="translation_doubao_help">Built in and free: it uses the translation service of Doubao Input Method, no key and no account needed.</string>
     <string name="translation_microsoft_help">Azure Translator is privacy-respecting (No-Trace by default — your text is never stored or used for training). Free tier covers 2M characters/month. Region is only needed for non-global resources.</string>
     <string name="translation_microsoft_key">Subscription key</string>
     <string name="translation_microsoft_region">Region (e.g. westeurope, leave empty for Global)</string>

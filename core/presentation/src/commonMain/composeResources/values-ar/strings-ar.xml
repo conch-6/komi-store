@@ -436,6 +436,7 @@
     <string name="translate_to">ترجمة إلى…</string>
     <string name="search_language">البحث عن لغة</string>
     <string name="translation_failed">فشلت الترجمة. يرجى المحاولة مرة أخرى.</string>
+    <string name="translation_language_not_supported">لا يدعم هذا خدمة الترجمة اللغة %1$s.</string>
 
     <!-- Search - GitHub Link -->
     <string name="open_github_link">فتح رابط GitHub</string>
@@ -1262,6 +1263,8 @@
     <string name="translation_provider_deepl">DeepL</string>
     <string name="translation_provider_libre">LibreTranslate</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">دو باو</string>
+    <string name="translation_doubao_help">مدمج ومجاني: يستخدم خدمة الترجمة في طريقة إدخال دو باو، بدون مفتاح ولا حاجة إلى حساب.</string>
     <string name="tweaks_app_info_app_name">Komi Store</string>
     <string name="tweaks_app_info_licenses_subtitle">المكتبات المستخدمة في التطبيق.</string>
     <string name="tweaks_app_info_licenses_title">تراخيص المصادر المفتوحة</string>

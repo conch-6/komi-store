@@ -1,6 +1,8 @@
 package zed.rainxch.tweaks.presentation.components.sections
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,9 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,12 +38,6 @@ import zed.rainxch.core.presentation.components.inputs.KomiTextField
 import zed.rainxch.core.presentation.components.text.KomiText
 import zed.rainxch.core.presentation.components.text.KomiTextRole
 import zed.rainxch.core.presentation.locals.LocalPersonality
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import zed.rainxch.githubstore.core.presentation.res.*
 import zed.rainxch.tweaks.presentation.TweaksAction
 import zed.rainxch.tweaks.presentation.TweaksState
@@ -75,11 +75,34 @@ fun translationSectionContent(
                 }
             }
             when (provider) {
-                TranslationProvider.YOUDAO -> YoudaoCredentialsForm(state, onAction)
-                TranslationProvider.LIBRE_TRANSLATE -> LibreTranslateCredentialsForm(state, onAction)
-                TranslationProvider.DEEPL -> DeeplCredentialsForm(state, onAction)
-                TranslationProvider.MICROSOFT -> MicrosoftCredentialsForm(state, onAction)
-                TranslationProvider.GOOGLE -> Unit
+                TranslationProvider.YOUDAO -> {
+                    YoudaoCredentialsForm(state, onAction)
+                }
+
+                TranslationProvider.LIBRE_TRANSLATE -> {
+                    LibreTranslateCredentialsForm(state, onAction)
+                }
+
+                TranslationProvider.DEEPL -> {
+                    DeeplCredentialsForm(state, onAction)
+                }
+
+                TranslationProvider.MICROSOFT -> {
+                    MicrosoftCredentialsForm(state, onAction)
+                }
+
+                TranslationProvider.GOOGLE -> {
+                    Unit
+                }
+
+                TranslationProvider.DOUBAO -> {
+                    KomiText(
+                        text = stringResource(Res.string.translation_doubao_help),
+                        role = KomiTextRole.Body,
+                        color = LocalPersonality.current.colors.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
             }
         }
 
@@ -119,6 +142,7 @@ private fun providerLabel(provider: TranslationProvider): String =
         TranslationProvider.LIBRE_TRANSLATE -> stringResource(Res.string.translation_provider_libre)
         TranslationProvider.DEEPL -> stringResource(Res.string.translation_provider_deepl)
         TranslationProvider.MICROSOFT -> stringResource(Res.string.translation_provider_microsoft)
+        TranslationProvider.DOUBAO -> stringResource(Res.string.translation_provider_doubao)
     }
 
 @Composable

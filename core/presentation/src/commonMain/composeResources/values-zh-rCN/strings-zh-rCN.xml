@@ -401,6 +401,7 @@
     <string name="translate_to">翻译为…</string>
     <string name="search_language">搜索语言</string>
     <string name="translation_failed">翻译失败，请重试。</string>
+    <string name="translation_language_not_supported">该翻译服务不支持 %1$s。</string>
 
     <string name="open_github_link">打开 GitHub 链接</string>
     <string name="clipboard_link_detected">在剪贴板中检测到 GitHub 链接</string>
@@ -1195,6 +1196,8 @@
     <string name="translation_provider_deepl">DeepL</string>
     <string name="translation_provider_libre">LibreTranslate</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">豆包</string>
+    <string name="translation_doubao_help">内置且免费：使用豆包输入法的翻译服务，无需密钥，无需账号。</string>
     <string name="tweaks_app_info_app_name">Komi Store</string>
     <string name="tweaks_app_info_licenses_subtitle">应用使用的开源库。</string>
     <string name="tweaks_app_info_licenses_title">开源许可证</string>

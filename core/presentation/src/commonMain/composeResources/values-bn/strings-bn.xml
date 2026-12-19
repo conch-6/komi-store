@@ -431,6 +431,7 @@
     <string name="translate_to">অনুবাদ করুন…</string>
     <string name="search_language">ভাষা খুঁজুন</string>
     <string name="translation_failed">অনুবাদ ব্যর্থ হয়েছে। আবার চেষ্টা করুন।</string>
+    <string name="translation_language_not_supported">এই অনুবাদ পরিষেবা %1$s ভাষা সমর্থন করে না।</string>
 
     <string name="open_github_link">GitHub লিংক খুলুন</string>
     <string name="clipboard_link_detected">ক্লিপবোর্ডে GitHub লিংক পাওয়া গেছে</string>
@@ -1226,6 +1227,8 @@
     <string name="translation_provider_deepl">DeepL</string>
     <string name="translation_provider_libre">LibreTranslate</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">ডুবাও</string>
+    <string name="translation_doubao_help">অন্তর্নির্মিত ও বিনামূল্য: এটি ডুবাও ইনপুট মেথডের অনুবাদ পরিষেবা ব্যবহার করে, কোনো কী বা অ্যাকাউন্ট লাগে না।</string>
     <string name="tweaks_app_info_app_name">Komi Store</string>
     <string name="tweaks_app_info_licenses_subtitle">অ্যাপে ব্যবহৃত লাইব্রেরি।</string>
     <string name="tweaks_app_info_licenses_title">ওপেন সোর্স লাইসেন্স</string>

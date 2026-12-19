@@ -2,6 +2,7 @@ package zed.rainxch.core.domain.model.settings
 
 enum class TranslationProvider {
     GOOGLE,
+    DOUBAO,
     YOUDAO,
     LIBRE_TRANSLATE,
     DEEPL,

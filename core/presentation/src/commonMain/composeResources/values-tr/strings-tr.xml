@@ -428,6 +428,7 @@
     <string name="translate_to">Şuna çevir…</string>
     <string name="search_language">Dil ara</string>
     <string name="translation_failed">Çeviri başarısız. Lütfen tekrar deneyin.</string>
+    <string name="translation_language_not_supported">Bu çeviri hizmeti %1$s dilini desteklemiyor.</string>
 
     <string name="open_github_link">GitHub bağlantısını aç</string>
     <string name="clipboard_link_detected">Panoda GitHub bağlantısı algılandı</string>
@@ -1236,6 +1237,8 @@
     <string name="translation_provider_deepl">DeepL</string>
     <string name="translation_provider_libre">LibreTranslate</string>
     <string name="translation_provider_microsoft">Microsoft</string>
+    <string name="translation_provider_doubao">Doubao</string>
+    <string name="translation_doubao_help">Gömülü ve ücretsiz: Doubao Giriş Yönteminin çeviri hizmetini kullanır; anahtar veya hesap gerekmez.</string>
     <string name="tweaks_app_info_app_name">Komi Store</string>
     <string name="tweaks_app_info_licenses_subtitle">Uygulamada kullanılan kütüphaneler.</string>
     <string name="tweaks_app_info_licenses_title">Açık kaynak lisansları</string>

@@ -10,8 +10,15 @@ internal interface Translator {
     ): TranslationResult
 
     val maxChunkSize: Int
+
+    val keepsProtectedSpans: Boolean get() = false
 }
 
 internal class TranslationProviderNotConfiguredException(
     message: String,
 ) : RuntimeException(message)
+
+internal class TranslationServiceException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
