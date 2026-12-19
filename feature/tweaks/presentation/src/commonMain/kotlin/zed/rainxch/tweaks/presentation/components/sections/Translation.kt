@@ -75,34 +75,12 @@ fun translationSectionContent(
                 }
             }
             when (provider) {
-                TranslationProvider.YOUDAO -> {
-                    YoudaoCredentialsForm(state, onAction)
-                }
-
-                TranslationProvider.LIBRE_TRANSLATE -> {
-                    LibreTranslateCredentialsForm(state, onAction)
-                }
-
-                TranslationProvider.DEEPL -> {
-                    DeeplCredentialsForm(state, onAction)
-                }
-
-                TranslationProvider.MICROSOFT -> {
-                    MicrosoftCredentialsForm(state, onAction)
-                }
-
-                TranslationProvider.GOOGLE -> {
-                    Unit
-                }
-
-                TranslationProvider.DOUBAO -> {
-                    KomiText(
-                        text = stringResource(Res.string.translation_doubao_help),
-                        role = KomiTextRole.Body,
-                        color = LocalPersonality.current.colors.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
+                TranslationProvider.YOUDAO -> YoudaoCredentialsForm(state, onAction)
+                TranslationProvider.LIBRE_TRANSLATE -> LibreTranslateCredentialsForm(state, onAction)
+                TranslationProvider.DEEPL -> DeeplCredentialsForm(state, onAction)
+                TranslationProvider.MICROSOFT -> MicrosoftCredentialsForm(state, onAction)
+                TranslationProvider.GOOGLE -> Unit
+                TranslationProvider.DOUBAO -> DoubaoHelp()
             }
         }
 
@@ -144,6 +122,16 @@ private fun providerLabel(provider: TranslationProvider): String =
         TranslationProvider.MICROSOFT -> stringResource(Res.string.translation_provider_microsoft)
         TranslationProvider.DOUBAO -> stringResource(Res.string.translation_provider_doubao)
     }
+
+@Composable
+private fun DoubaoHelp() {
+    KomiText(
+        text = stringResource(Res.string.translation_doubao_help),
+        role = KomiTextRole.Body,
+        color = LocalPersonality.current.colors.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp),
+    )
+}
 
 @Composable
 private fun TranslationTargetDropdown(
