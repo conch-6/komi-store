@@ -93,7 +93,6 @@ class AppsViewModel(
 ) : ViewModel() {
     companion object {
         private const val BANNER_THRESHOLD = 1
-        private const val UPDATE_CHECK_COOLDOWN_MS = 30 * 60 * 1000L
         private const val RATINGS_RETRY_MS = 5 * 60 * 1000L
     }
 
@@ -101,7 +100,6 @@ class AppsViewModel(
     private val activeUpdates = mutableMapOf<String, Job>()
     private val storedMatchFailures = mutableSetOf<String>()
     private var updateAllJob: Job? = null
-    private var lastAutoCheckTimestamp: Long = 0L
 
     @Volatile
     private var localBannerDismissedAtCount: Int = 0
@@ -281,8 +279,6 @@ class AppsViewModel(
                     it.copy(isLoading = false)
                 }
             }
-
-            autoCheckForUpdatesIfNeeded()
         }
     }
 
@@ -315,41 +311,8 @@ class AppsViewModel(
 
     private fun AppItem.withRating(rating: RepoRating?): AppItem = copy(ratingAverage = rating?.average, ratingCount = rating?.count ?: 0)
 
-    // Opening the app looks for new releases right away unless the user turned that off in Tweaks.
-    private fun checkForUpdatesOnLaunch() {
-        viewModelScope.launch {
-            val enabled =
-                try {
-                    tweaksRepository.getCheckOnLaunchEnabled().first()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logger.debug("Could not read the check-on-launch setting: ${e.message}")
-                    true
-                }
-            if (enabled) autoCheckForUpdatesIfNeeded()
-        }
-    }
-
-    private fun autoCheckForUpdatesIfNeeded() {
-        val now = System.currentTimeMillis()
-        val lastCheck = maxOf(lastAutoCheckTimestamp, oldestTrackedCheck())
-        if (now - lastCheck < UPDATE_CHECK_COOLDOWN_MS) {
-            logger.debug("Skipping auto-check: last check was ${(now - lastCheck) / 1000}s ago")
-            return
-        }
-        checkAllForUpdates()
-    }
-
-    private fun oldestTrackedCheck(): Long =
-        _state.value.apps
-            .map { it.installedApp }
-            .filter { it.updateCheckEnabled }
-            .minOfOrNull { it.lastCheckedAt } ?: 0L
-
     private fun checkAllForUpdates() {
         viewModelScope.launch {
-            lastAutoCheckTimestamp = System.currentTimeMillis()
             _state.update { it.copy(isCheckingForUpdates = true) }
             try {
                 syncInstalledAppsUseCase()
@@ -373,9 +336,7 @@ class AppsViewModel(
             try {
                 syncInstalledAppsUseCase()
                 installedAppsRepository.checkAllForUpdates()
-                val now = System.currentTimeMillis()
-                lastAutoCheckTimestamp = now
-                _state.update { it.copy(lastCheckedTimestamp = now) }
+                _state.update { it.copy(lastCheckedTimestamp = System.currentTimeMillis()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -489,10 +450,6 @@ class AppsViewModel(
 
             AppsAction.OnRefresh -> {
                 refresh()
-            }
-
-            AppsAction.OnLifecycleResume -> {
-                checkForUpdatesOnLaunch()
             }
 
             AppsAction.OnToggleUpToDateSection -> {

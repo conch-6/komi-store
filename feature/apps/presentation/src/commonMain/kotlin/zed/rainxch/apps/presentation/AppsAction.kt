@@ -57,8 +57,6 @@ sealed interface AppsAction {
 
     data object OnRefresh : AppsAction
 
-    data object OnLifecycleResume : AppsAction
-
     data object OnToggleUpToDateSection : AppsAction
 
     data object OnToggleUpdatesSection : AppsAction
